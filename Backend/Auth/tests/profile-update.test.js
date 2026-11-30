@@ -1,0 +1,50 @@
+import {afterAll, beforeAll, expect, test} from '@jest/globals'
+import {mocks, request, startServer, stopServer} from './helpers/auth-app.js'
+
+beforeAll(startServer)
+afterAll(stopServer)
+
+test('POST /api/auth/update updates profile fields and returns the safe user profile', async () => {
+  const user = {
+    _id: 'user-123',
+    email: 'person@example.com',
+    Fullname: {firstname: 'Updated', lastname: 'User'},
+    profileImage: 'https://example.com/avatar.png',
+    password: 'must-not-be-returned'
+  }
+  mocks.verify.mockReturnValue({id: user._id, email: user.email})
+  mocks.sign.mockReturnValue('updated-token')
+  mocks.findByIdAndUpdate.mockResolvedValue(user)
+
+  const response = await request('/api/auth/update', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      cookie: 'token=valid-token'
+    },
+    body: JSON.stringify({
+      Fullname: user.Fullname,
+      profileImage: user.profileImage
+    })
+  })
+  const body = await response.json()
+
+  expect(response.status).toBe(200)
+  expect(mocks.findByIdAndUpdate).toHaveBeenCalledWith(
+    user._id,
+    {
+      'Fullname.firstname': 'Updated',
+      'Fullname.lastname': 'User',
+      profileImage: user.profileImage
+    },
+    {new: true, runValidators: true}
+  )
+  expect(body.user).toEqual({
+    id: user._id,
+    email: user.email,
+    Fullname: user.Fullname,
+    profileImage: user.profileImage
+  })
+  expect(body.user.password).toBeUndefined()
+  expect(response.headers.get('set-cookie')).toContain('token=updated-token')
+})

@@ -68,11 +68,11 @@ const DeployedProjectAnalyzeSchema = z.object({
   accessibilityIssues: z.array(z.string()),
   performanceFindings: z.array(z.string()),
 
-  lighthouseAudit: z.object({
-    mobile: LighthouseDeviceSchema,
-    desktop: LighthouseDeviceSchema,
-    recommendations: z.array(z.string()),
-  }).optional(),
+lighthouseAudit: z.object({
+  mobile: LighthouseDeviceSchema.optional(),
+  desktop: LighthouseDeviceSchema.optional(),
+  recommendations: z.array(z.string()),
+}).optional(),
 
   improvements: z.array(z.string()),
   limitations: z.array(z.string()),

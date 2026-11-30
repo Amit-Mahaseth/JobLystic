@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react'
-import { Outlet, useBlocker } from 'react-router-dom'
+import { useBlocker } from 'react-router-dom'
 import { useProcessing } from '../contexts/Processing.Context.jsx'
 
 export default function ProcessingNavigationGuard() {
@@ -28,5 +28,5 @@ export default function ProcessingNavigationGuard() {
     return () => window.removeEventListener('beforeunload', warnBeforeLeave)
   }, [isProcessing])
 
-  return <Outlet />
+  return null
 }

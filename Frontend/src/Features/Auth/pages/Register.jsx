@@ -1,10 +1,12 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import BrandLogo from '../../../components/BrandLogo.jsx'
 import '../styles/register.scss'
 import { UseAuth } from "../hook/UseAuth";
 import { useState } from 'react';
 import { useTheme } from '../../../contexts/themeContext.js'
 import ToggleTheme from '../../../components/ToggleTheme/ToggleTheme.jsx'
 import '../../../styles/visual-system.scss'
+import GoogleAuthButton from '../components/GoogleAuthButton.jsx'
 
 /**
  * Registration page component allowing new users to create an account.
@@ -21,6 +23,7 @@ function Register() {
   const [error, setError] = useState('')
 
   const navigate = useNavigate();
+  const location = useLocation()
 
   const HandleSubmit = async (e) => {
     e.preventDefault();
@@ -36,7 +39,13 @@ function Register() {
       });
 
       if (result?.success) {
-        navigate("/");
+        const returnPath = location.state?.from?.startsWith('/dashboard#')
+          ? location.state.from
+          : '/dashboard'
+        navigate(returnPath, {
+          replace: true,
+          state: location.state?.landingIntake,
+        })
       } else {
         setError(result?.message || 'Registration failed')
       }
@@ -46,38 +55,28 @@ function Register() {
     }
   };
 
-  if (loading) {
-    return (
-      <main className="auth-page register-page" data-theme={theme}>
-        <p className="auth-loading" role="status">Creating your account...</p>
-      </main>
-    )
-  }
-
   return (
     <main className="auth-page register-page" data-theme={theme}>
       <header className="auth-topbar">
         <Link className="auth-brand" to="/" aria-label="Joblystics home">
-          <span className="auth-brand__mark" aria-hidden="true">
-            J
-          </span>
-          Joblystics
+          <BrandLogo className="auth-brand__logo" alt="" />
         </Link>
         <ToggleTheme />
       </header>
 
       <div className="auth-layout">
         <aside className="auth-showcase" aria-label="Joblystics career workspace">
-          <p className="auth-showcase__eyebrow">START YOUR NEXT CHAPTER</p>
-          <h2>Make your next move count.</h2>
+          <p className="auth-showcase__eyebrow">FREE TO START</p>
+          <h2>Your Career Potential,<br /><span>Powered by AI.</span></h2>
           <p className="auth-showcase__description">
-            Create a workspace for your interview reports, preparation, and career growth.
+            Go from your resume to a focused career report with a clear picture of what to do next.
           </p>
-          <div className="auth-showcase__features">
-            <span><i aria-hidden="true" /> Keep your interview reports together</span>
-            <span><i aria-hidden="true" /> Find the skills to focus on next</span>
-            <span><i aria-hidden="true" /> Build confidence at your own pace</span>
-          </div>
+          <ol className="auth-showcase__steps" aria-label="How Joblystics works">
+            <li><span>1</span><div><strong>Upload your resume</strong><small>PDF format</small></div></li>
+            <li><span>2</span><div><strong>Add a job description</strong><small>Choose your target role</small></div></li>
+            <li><span>3</span><div><strong>Get AI-powered analysis</strong><small>See your role alignment</small></div></li>
+            <li><span>4</span><div><strong>Review your career report</strong><small>Scores, skill gaps and questions</small></div></li>
+          </ol>
         </aside>
 
         <section className="auth-card" aria-labelledby="register-title">
@@ -100,6 +99,7 @@ function Register() {
                   name="firstname"
                   placeholder="First name"
                   type="text"
+                  value={Firstname}
                   onChange={(e) => setFirstname(e.target.value)}
                 />
                 <input
@@ -109,6 +109,7 @@ function Register() {
                   name="lastname"
                   placeholder="Last name"
                   type="text"
+                  value={Lastname}
                   onChange={(e) => setLastname(e.target.value)}
                 />
               </div>
@@ -122,6 +123,7 @@ function Register() {
                 name="email"
                 placeholder="you@example.com"
                 type="email"
+                value={Email}
                 onChange={(e) => setEmail(e.target.value)}
               />
             </label>
@@ -134,17 +136,21 @@ function Register() {
                 name="password"
                 placeholder="Create a password"
                 type="password"
+                value={Password}
                 onChange={(e) => setPassword(e.target.value)}
               />
             </label>
 
-            <button className="auth-submit" type="submit">
+            <button className="auth-submit" disabled={loading} type="submit">
               Create Account
             </button>
           </form>
 
+          <div className="auth-divider"><span>or</span></div>
+          <GoogleAuthButton />
+
           <p className="auth-switch">
-            Already have an account? <Link to="/login">Sign in</Link>
+            Already have an account? <Link to="/login" state={location.state}>Sign in</Link>
           </p>
           <p className="auth-terms">
             By creating an account, you agree to our <a href="#terms">Terms</a> and{' '}

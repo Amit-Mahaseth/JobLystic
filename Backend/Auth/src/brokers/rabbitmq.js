@@ -1,7 +1,9 @@
 import amqp from 'amqplib'
 import Config from '../config/config.js'
 
-let connection, channel
+let connection
+let channel
+let connectionPromise
 
 /**
  * Establishes a connection to the RabbitMQ broker and opens an AMQP channel.
@@ -9,9 +11,46 @@ let connection, channel
  * @returns {Promise<void>}
  */
 export async function ConnectToRabbitMQ() {
-  connection = await amqp.connect(Config.RABBITMQ_URI)
-  channel = await connection.createChannel()
-  console.log('Connect to RabbitMQ')
+  if (channel) return
+  if (connectionPromise) return connectionPromise
+
+  const pendingConnection = (async () => {
+    if (!connection) {
+      const activeConnection = await amqp.connect(Config.RABBITMQ_URI)
+      connection = activeConnection
+
+      activeConnection.on('error', (error) => {
+        console.error('RabbitMQ connection error:', error.message)
+      })
+
+      activeConnection.on('close', () => {
+        if (connection !== activeConnection) return
+        connection = null
+        channel = null
+        console.error('RabbitMQ connection closed.')
+      })
+    }
+
+    const activeConnection = connection
+    const activeChannel = await activeConnection.createChannel()
+    channel = activeChannel
+
+    activeChannel.on('error', (error) => {
+      console.error('RabbitMQ channel error:', error.message)
+      if (channel === activeChannel) channel = null
+    })
+
+    activeChannel.on('close', () => {
+      if (channel === activeChannel) channel = null
+    })
+  })()
+
+  connectionPromise = pendingConnection
+  try {
+    await pendingConnection
+  } finally {
+    if (connectionPromise === pendingConnection) connectionPromise = null
+  }
 }
 
 /**
@@ -25,8 +64,13 @@ export async function PublishToQueue(queueName, message) {
   if (!channel) {
     await ConnectToRabbitMQ()
   }
-  await channel.assertQueue(queueName, { durable: true })
-  channel.sendToQueue(queueName, Buffer.from(JSON.stringify(message)))
+  const activeChannel = channel
+  await activeChannel.assertQueue(queueName, { durable: true })
+  activeChannel.sendToQueue(
+    queueName,
+    Buffer.from(JSON.stringify(message)),
+    { persistent: true }
+  )
 }
 
 /**

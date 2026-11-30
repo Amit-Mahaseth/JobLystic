@@ -16,6 +16,7 @@ export default function AiGeneratedResumeSection({ reportId, onGenerate, theme =
   const [isPreviewOpen, setIsPreviewOpen] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [error, setError] = useState('')
+  const [retryAfterSeconds, setRetryAfterSeconds] = useState(0)
 
 
   useEffect(() => {
@@ -24,7 +25,19 @@ export default function AiGeneratedResumeSection({ reportId, onGenerate, theme =
     }
   }, [previewUrl])
 
+  useEffect(() => {
+    if (retryAfterSeconds <= 0) return undefined
+
+    const timer = window.setTimeout(
+      () => setRetryAfterSeconds((remaining) => Math.max(0, remaining - 1)),
+      1000,
+    )
+    return () => window.clearTimeout(timer)
+  }, [retryAfterSeconds])
+
   const handleGenerate = async () => {
+    if (retryAfterSeconds > 0) return
+
     const trimmedCompanyName = companyName.trim()
     if (!trimmedCompanyName) {
       setError('Enter a company name to tailor your resume.')
@@ -39,10 +52,15 @@ export default function AiGeneratedResumeSection({ reportId, onGenerate, theme =
     try {
       const result = await onGenerate(reportId, trimmedCompanyName)
       if (!result?.success || !(result.pdfBlob instanceof Blob) || result.pdfBlob.size === 0) {
+        const retryDelay = Number(result?.retryAfterSeconds)
+        if (Number.isFinite(retryDelay) && retryDelay > 0) {
+          setRetryAfterSeconds(Math.ceil(retryDelay))
+        }
         setError(result?.message || 'We could not generate your resume. Please try again.')
         return
       }
 
+      setRetryAfterSeconds(0)
       setPreviewUrl(URL.createObjectURL(result.pdfBlob))
     } catch (generationError) {
       console.error('Failed to generate resume PDF:', generationError)
@@ -75,10 +93,16 @@ export default function AiGeneratedResumeSection({ reportId, onGenerate, theme =
           className="ir-ai-resume-generate"
           type="button"
           onClick={handleGenerate}
-          disabled={generating}
+          disabled={generating || retryAfterSeconds > 0}
           aria-busy={generating}
         >
-          {generating ? 'Generating your resume...' : previewUrl ? 'Regenerate resume' : 'Generate AI Resume'}
+          {generating
+            ? 'Generating your resume...'
+            : retryAfterSeconds > 0
+              ? `Try again in ${retryAfterSeconds}s`
+              : previewUrl
+                ? 'Regenerate resume'
+                : 'Generate AI Resume'}
         </button>
       </div>
 

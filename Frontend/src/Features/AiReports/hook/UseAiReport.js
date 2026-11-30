@@ -1,6 +1,6 @@
 import { useCallback, useContext } from "react";
 import { InterviewContext } from '../Interview.Context.js'
-import { GenerateInterviewReport, GetAllReports, GetReportById, UpdateReportMetadata, AnalyzeResumeProjects, GetResumeProjectAnalysis, AiGeneratedResumePdf } from '../Services/report.api.js'
+import { GenerateInterviewReport, GetAllReports, GetReportById, UpdateReportMetadata, AnalyzeResumeProjects, GetAvailableProjects, GetResumeProjectAnalysis, AiGeneratedResumePdf } from '../Services/report.api.js'
 import { useEffect } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { useProcessing } from '../../../contexts/Processing.Context.jsx'
@@ -12,10 +12,22 @@ import { useProcessing } from '../../../contexts/Processing.Context.jsx'
  * @param {string} fallback - Default fallback error message.
  * @returns {string} User-friendly error message.
  */
-const getErrorMessage = (err, fallback) =>
-  err.response?.data?.msg ||
-  err.response?.data?.errors?.[0]?.msg ||
-  fallback
+const getErrorMessage = (err, fallback) => {
+  const responseData = err.response?.data
+  const message =
+    responseData?.msg ||
+    responseData?.error ||
+    responseData?.errors?.[0]?.msg
+
+  if (responseData?.code === 'GEMINI_QUOTA_EXHAUSTED') {
+    const retrySeconds = Number(responseData.retryAfterSeconds)
+    return Number.isFinite(retrySeconds) && retrySeconds > 0
+      ? `${message || 'Gemini quota is temporarily exhausted.'} Try again in about ${retrySeconds} seconds.`
+      : message || 'Gemini quota is temporarily exhausted. Please try again later.'
+  }
+
+  return message || fallback
+}
 
 /**
  * Custom hook providing state and handlers for generating, fetching, and analyzing AI interview reports.
@@ -28,8 +40,9 @@ const getErrorMessage = (err, fallback) =>
  *   HandleGenerateReport: function({ resume: File, jobDescription: string, SelfDescription: string }): Promise<{ success: boolean, reportId?: string, message?: string }>,
  *   HandleGetAllReports: function(): Promise<{ success: boolean, reports?: Array<Object>, message?: string }>,
  *   HandleGetReportById: function(string): Promise<{ success: boolean, message?: string }|void>,
- *   HandleAiGeneratedResumePdf: function(string, string): Promise<{ success: boolean, pdfBlob?: Blob, message?: string }>,
- *   HandleProjectAnalysisReport: function(string): Promise<{ success: boolean, message?: string }|void>
+ *   HandleAiGeneratedResumePdf: function(string, string): Promise<{ success: boolean, pdfBlob?: Blob, message?: string, retryAfterSeconds?: number }>,
+ *   HandleGetAvailableProjects: function(string): Promise<{ success: boolean, projects?: Array<Object>, message?: string }>,
+ *   HandleProjectAnalysisReport: function(string, string, "github"|"deployed"): Promise<{ success: boolean, project?: Object, cached?: boolean, message?: string }|void>
  * }}
  */
 export const UseAiReport = () => {
@@ -51,11 +64,16 @@ export const UseAiReport = () => {
 
   const HandleGenerateReport = async ({ resume, jobDescription, SelfDescription }) => {
     const result = await runWithProcessing(
-      'Generating Your Interview Report...',
-      'Analyzing your resume against the target role and preparing your report.',
-      async () => {
+      'Analyzing your resume',
+      'Extracting your resume and comparing it with the target role.',
+      async (operationId) => {
         try {
-          const data = await GenerateInterviewReport({ resume, jobDescription, SelfDescription })
+          const data = await GenerateInterviewReport({
+            resume,
+            jobDescription,
+            SelfDescription,
+            operationId,
+          })
           setReport(data)
           return { success: true, reportId: data?._id }
         } catch (err) {
@@ -66,6 +84,7 @@ export const UseAiReport = () => {
           };
         }
       },
+      { kind: 'resume-analysis' },
     )
     return result || {
       success: false,
@@ -123,20 +142,31 @@ export const UseAiReport = () => {
   }
 
   const HandleAiGeneratedResumePdf = async (reportId, CompanyName) => {
+    const companyName = typeof CompanyName === 'string' ? CompanyName.trim() : ''
     const result = await runWithProcessing(
-      'Creating Your Professional Resume PDF...',
-      'Tailoring your resume to the target role and preparing a downloadable PDF.',
-      async () => {
+      'Building your tailored resume',
+      companyName
+        ? `Preparing a role-focused PDF for ${companyName}.`
+        : 'Preparing a role-focused resume PDF.',
+      async (operationId) => {
         try {
-          const pdfBlob = await AiGeneratedResumePdf(reportId, CompanyName)
+          const pdfBlob = await AiGeneratedResumePdf(reportId, companyName, operationId)
           return { success: true, pdfBlob }
         } catch (err) {
           console.error("Failed to generate AI resume PDF:", err);
+          const retryAfterSeconds = Number(err?.response?.data?.retryAfterSeconds)
           return {
             success: false,
-            message: getErrorMessage(err, "Failed to generate AI resume PDF")
+            message: getErrorMessage(err, "Failed to generate AI resume PDF"),
+            ...(Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+              ? { retryAfterSeconds }
+              : {}),
           };
         }
+      },
+      {
+        kind: 'resume-builder',
+        context: { companyName },
       },
     )
     return result || {
@@ -145,16 +175,67 @@ export const UseAiReport = () => {
     }
   }
 
-  const HandleProjectAnalysisReport = async (reportId) => {
+  const HandleGetAvailableProjects = useCallback(async (reportId) => {
     const result = await runWithProcessing(
-      'Analyzing Your GitHub Project...',
-      'Reviewing the repositories and deployed projects linked in your resume.',
-      async () => {
-        setAnalysisProject(null)
+      'Finding projects in your resume',
+      'Matching resume project names with the available repository and deployment links.',
+      async (operationId) => {
         try {
-          const data = await AnalyzeResumeProjects(reportId)
-          setAnalysisProject(data.projects || [])
+          const data = await GetAvailableProjects(reportId, operationId)
           return { success: true, projects: data.projects || [] }
+        } catch (err) {
+          console.error("Failed to find available resume projects:", err);
+          return {
+            success: false,
+            message: getErrorMessage(err, "Failed to find available resume projects")
+          };
+        }
+      },
+      { kind: 'project-analysis', phase: 'discovery' },
+    )
+    return result || {
+      success: false,
+      message: 'Another AI operation is already in progress. Please wait for it to finish.',
+    }
+  }, [runWithProcessing])
+
+  const HandleProjectAnalysisReport = async (reportId, projectName, source) => {
+    const result = await runWithProcessing(
+      `Reviewing ${projectName}`,
+      `Reviewing the ${source === 'github' ? 'GitHub repository' : 'deployed site'} evidence linked in your resume.`,
+      async (operationId) => {
+        try {
+          const data = await AnalyzeResumeProjects(reportId, projectName, source, operationId)
+          const analyzedProject = data.AnalyzedProject
+          if (!analyzedProject) {
+            throw new Error('The project analysis response did not contain a result.')
+          }
+
+          setAnalysisProject((currentProjects) => {
+            const projects = currentProjects || []
+            const index = projects.findIndex(
+              (project) => project.ProjectName?.toLowerCase() === analyzedProject.ProjectName?.toLowerCase(),
+            )
+            if (index < 0) {
+              return [...projects, analyzedProject]
+            }
+
+            return projects.map((project, projectIndex) => projectIndex === index
+              ? {
+                  ...project,
+                  ...analyzedProject,
+                  Github: analyzedProject.Github ?? project.Github,
+                  Deployed: analyzedProject.Deployed ?? project.Deployed,
+                  errors: analyzedProject.errors ?? project.errors ?? [],
+                }
+              : project)
+          })
+
+          return {
+            success: true,
+            project: analyzedProject,
+            cached: data.cached === true,
+          }
         } catch (err) {
           console.error("Failed to analyze resume projects:", err);
           return {
@@ -162,6 +243,11 @@ export const UseAiReport = () => {
             message: getErrorMessage(err, "Failed to analyze resume projects")
           };
         }
+      },
+      {
+        kind: 'project-analysis',
+        phase: 'review',
+        context: { projectName, source },
       },
     )
     return result || {
@@ -222,6 +308,7 @@ export const UseAiReport = () => {
     HandleGetReportById,
     HandleUpdateReportMetadata,
     HandleAiGeneratedResumePdf,
+    HandleGetAvailableProjects,
     HandleProjectAnalysisReport,
     HandleGetProjectAnalysis
   }

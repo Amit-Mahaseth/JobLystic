@@ -25,6 +25,10 @@ const GenerateAiResumeSchema = new mongoose.Schema(
       type: String,
       default: "application/pdf",
     },
+    sourceFingerprint: {
+      type: String,
+      default: "",
+    },
     generatedAt: {
       type: Date,
       default: Date.now,

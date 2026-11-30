@@ -28,8 +28,9 @@ test('POST /api/auth/forgot-password validates the email and sends a hashed OTP'
   expect(user.save).toHaveBeenCalled()
   expect(mocks.sendEmail).toHaveBeenCalledWith(
     user.email,
-    'Reset Password',
-    expect.stringMatching(/^Your OTP is \d{6}$/)
+    'JobLystic password reset code',
+    expect.stringMatching(/^Your JobLystic password reset code is \d{6}\. It expires in 10 minutes\./),
+    expect.stringContaining('Password reset code')
   )
 })
 

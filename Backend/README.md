@@ -109,6 +109,7 @@ JWT_SECRET=your_jwt_secret_key
 GOOGLE_CLIENT_ID=your_google_client_id.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=your_google_client_secret
 GOOGLE_CALLBACK_URL=http://localhost:3000/api/auth/google/callback
+FRONTEND_URL=http://localhost:5173
 RABBITMQ_URI=amqp://localhost:5672
 EMAIL_USER=your_email@gmail.com
 GOOGLE_REFRESH_TOKEN=your_oauth_refresh_token
@@ -128,16 +129,26 @@ GOOGLE_REFRESH_TOKEN=your_oauth_refresh_token
 - `GET /api/auth/getme` *(Protected)*
   - **Action**: Returns authenticated user profile (`id`, `email`, `Fullname`, `profileImage`).
 - `POST /api/auth/update` *(Protected)*
-  - **Body**: `{ "Fullname": { "firstname": "...", "lastname": "..." } }`
+  - **Body**: Optional `Fullname`, `password`, and/or `profileImage` fields.
+  - **Action**: Updates the authenticated user's profile and returns safe profile data.
 
 #### Google OAuth 2.0
 - `GET /api/auth/google` — Initiates Google sign-in consent screen.
-- `GET /api/auth/google/callback` — Google OAuth redirect handler; issues JWT cookie and redirects to `http://localhost:5173/`.
+- `GET /api/auth/google/callback` — Google OAuth redirect handler; issues a JWT cookie and redirects to `FRONTEND_URL` (defaults to `http://localhost:5173/`).
 
 #### Password Recovery Flow
 - `POST /api/auth/forgot-password` — Sends 6-digit OTP to user's registered email.
 - `POST /api/auth/verify-reset-otp` — Validates supplied OTP and expiration.
 - `POST /api/auth/reset-password` — Updates password with newly provided secret.
+
+Set `FRONTEND_URL` to the frontend origin in deployed environments. The frontend
+uses `VITE_AUTH_API_URL` to select the Auth service URL; it defaults to
+`http://localhost:3000`.
+Set `PORT` when the hosting provider supplies one automatically.
+Set `COOKIE_SECURE=true` and `COOKIE_SAME_SITE=none` only when Auth and Frontend
+use separate cross-site HTTPS origins; otherwise retain the defaults.
+The Notification service exposes `/health` (also `/`) for deployment health checks
+and only starts listening after connecting to RabbitMQ and registering consumers.
 
 ### Running & Testing Auth Service
 ```bash
@@ -159,9 +170,51 @@ PORT=3002
 MONGO_URI=mongodb+srv://<username>:<password>@cluster.mongodb.net/JobLystic_Ai
 JWT_SECRET=your_jwt_secret_key    # Must match Auth Service JWT_SECRET
 GEMINI_API_KEY=your_gemini_api_key
+GEMINI_INPUT_TOKENS_PER_MINUTE=200000 # Estimated per-process TPM cap; keep below the provider quota
+GEMINI_REQUESTS_PER_MINUTE=12 # Per-process RPM cap; keep below the provider quota
+GEMINI_DIAGNOSTIC_MODE=false # Development only; temporarily bypasses local resume Gemini limits
 GITHUB_API=your_github_personal_access_token
 FIRECRAWL_API=your_firecrawl_api_key
 ```
+
+Gemini requests use per-model process-local rolling RPM/TPM limits (12 RPM and
+200,000 estimated TPM by default), with up to three concurrent requests per
+model. Input is estimated at approximately four characters per token and
+reconciled with provider token metadata after a response. These limits are
+configurable and should remain below the quota shown for the actual model.
+They cannot account for requests from other application processes or clients
+using the same Google project/key. HTTP 429, temporary 503, and retryable
+network failures receive at most three bounded attempts with jitter and
+provider retry-delay information when available. If retries are exhausted,
+the API returns a classified error. Identical requests are coalesced and
+successful Gemini responses are cached in memory for 15 minutes. Unchanged
+report inputs, available-project results, and generated resumes are also
+reused from MongoDB.
+
+For development/testing, Gemini request usage is saved in the isolated
+`geminiusages_test` collection in the database selected by `MONGO_URI`. Open
+that database in MongoDB Compass and select `geminiusages_test` to inspect
+records. Tracking is disabled automatically when `NODE_ENV=production`; set
+`GEMINI_USAGE_TRACKING_ENABLED=false` to disable it in development as well.
+Cached or coalesced requests do not create extra records because they do not
+make additional Gemini API calls.
+
+To profile resume generation locally, set `RESUME_GENERATION_TIMING=true`.
+The AI service logs stage names and durations (report/cache lookups, company
+and role research, Firecrawl, Gemini, PDF rendering, MongoDB save, and total
+request time). Gemini logs also separate input-token-budget wait, request-slot
+wait, and provider request time, without logging prompts or candidate data.
+These logs are disabled in production.
+Gemini requests and Puppeteer HTML loading each allow up to 120 seconds;
+timeouts do not override a Gemini quota response.
+When Gemini returns HTTP 429, the AI service honors the provider's
+`Retry-After` cooldown and rejects repeat requests locally until it expires;
+the resume UI shows the remaining wait and disables the generate button.
+For a one-off local diagnosis, set `GEMINI_DIAGNOSTIC_MODE=true` and restart
+the AI service. This skips the local token budget, concurrency queue, cooldown,
+and internal retries for resume/company/role Gemini calls. Google quota limits
+and the 120-second client timeout still apply; turn the flag back off after
+the test. The mode is ignored in production.
 
 ### Core Pipeline & Modules
 1. **Resume Text Extraction (`pdf-parse`)**: Extracts raw text from candidate's PDF document.
@@ -184,6 +237,7 @@ FIRECRAWL_API=your_firecrawl_api_key
 - `POST /api/report/interview-report` *(Protected, multipart/form-data)*
   - **Form Fields**: `resume` (PDF file, max 3MB), `jobDescription` (string), `SelfDescription` (string).
   - **Response**: `201 Created` with full interview report JSON and assigned `_id`.
+    Repeating a request with the same resume file, job description, and self-description returns the saved report instead of regenerating it.
 - `GET /api/report/all-reports` *(Protected)*
   - **Response**: List of saved reports for the authenticated user (sorted by date descending).
 - `GET /api/report/report/:reportId` *(Protected)*
@@ -197,7 +251,10 @@ FIRECRAWL_API=your_firecrawl_api_key
 - `GET /api/report/resume/pdf/:reportId` *(Protected)*
   - **Response**: Streams the previously generated PDF resume (`application/pdf`).
 - `POST /api/report/:reportId/analyze-projects` *(Protected)*
-  - **Response**: Executes GitHub and deployment analysis for projects detected on candidate resume.
+  - **Body**: `{ "projectName": "string", "source": "github" | "deployed" }`
+  - **Response**: Analyzes and stores the selected project's GitHub repository or deployed site.
+- `GET /api/report/:reportId/available-projects` *(Protected)*
+  - **Response**: Lists resume projects and any matched repository/deployment links.
 - `GET /api/report/:reportId/analyze-projects` *(Protected)*
   - **Response**: Retrieves the saved project analysis for the selected report.
 

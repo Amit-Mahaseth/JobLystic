@@ -13,9 +13,7 @@ try {
   await ConnectToDB()
   await ConnectToRabbitMQ()
 
-  app.listen(3000, () => {
-    console.log('Auth Server is running on port 3000')
-  })
+  app.listen(process.env.PORT || 3000)
 } catch (error) {
   console.error('MongoDB connection failed:', error.message)
   process.exit(1)

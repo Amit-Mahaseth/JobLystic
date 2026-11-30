@@ -7,6 +7,11 @@ const router = express.Router();
 
 const verifyAuth = AuthMiddleware.VerifyAuthMiddleware;
 
+router.get(
+  "/projects/:projectId",
+  verifyAuth,
+  AnalyzeProjectController.GetProjectAnalysisById
+);
 
 router.get(
   "/:reportId/analyze-projects",

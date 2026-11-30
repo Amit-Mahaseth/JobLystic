@@ -8,8 +8,8 @@ import sendEmail from '../utils/email.js'
 
 const authCookieOptions = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite: 'lax',
+  secure: Config.COOKIE_SECURE,
+  sameSite: Config.COOKIE_SAME_SITE,
   path: '/'
 }
 
@@ -60,7 +60,7 @@ export async function RegisterUser(req, res) {
       }
     })
   } catch (err) {
-    console.log(err)
+    console.error(err)
     return res.status(500).json({
       msg: "Internal server error",
       error: err
@@ -117,7 +117,7 @@ export async function LoginUser(req, res) {
       }
     })
   } catch (err) {
-    console.log(err)
+    console.error(err)
     return res.status(500).json({
       msg: 'Internel server error',
       error: err
@@ -156,7 +156,7 @@ export async function LogoutUser(req, res) {
 export async function GoogleAuthCallback(req, res) {
   try {
     const user = req.user
-    console.log(user)
+    const frontendUrl = (Config.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '')
 
     if (!user.emails?.[0]?.value) {
       return res.status(400).json({
@@ -189,16 +189,14 @@ export async function GoogleAuthCallback(req, res) {
       })
 
       res.cookie("token", token, {
-        httpOnly: true,
+        ...authCookieOptions,
         maxAge: 24 * 60 * 60 * 1000,
-        sameSite: 'lax',
-        path: '/',
       })
       await PublishToQueue('user_logged_in', {
         email: isUserExist.email,
         Fullname: isUserExist.Fullname
       })
-      return res.redirect('http://localhost:5173/')
+      return res.redirect(`${frontendUrl}/`)
     }
 
     const newUser = await AuthModel.create({
@@ -223,19 +221,17 @@ export async function GoogleAuthCallback(req, res) {
     })
 
     res.cookie("token", token, {
-      httpOnly: true,
+      ...authCookieOptions,
       maxAge: 24 * 60 * 60 * 1000,
-      sameSite: 'lax',
-      path: '/',
     })
 
     await PublishToQueue('user_registered', {
       email: newUser.email,
       Fullname: newUser.Fullname
     })
-    return res.redirect('http://localhost:5173/')
+    return res.redirect(`${frontendUrl}/`)
   } catch (err) {
-    console.log(err)
+    console.error(err)
     return res.status(500).json({
       msg: "Internal Server Error",
       error: err
@@ -261,7 +257,12 @@ export async function GetMe(req, res) {
 
     return res.status(200).json({
       msg: "User Fetched Successfully",
-      user
+      user: {
+        id: user._id,
+        email: user.email,
+        Fullname: user.Fullname,
+        profileImage: user.profileImage
+      }
     })
   } catch (err) {
     return res.status(500).json({
@@ -279,41 +280,55 @@ export async function GetMe(req, res) {
  * @returns {Promise<import('express').Response|void>} Sets updated token cookie or returns error JSON.
  */
 export async function UpdateUser(req, res) {
-  const { password, profileImage } = req.body
-  const { firstname, lastname } = req.body.Fullname
-
   try {
-    const token = req.cookies.token
+    const { password, profileImage, Fullname } = req.body
+    const update = {}
 
-    if (!token) {
-      return res.status(401).json({
-        msg: "Unauthorized"
-      })
+    if (Fullname?.firstname) {
+      update['Fullname.firstname'] = Fullname.firstname.trim()
+    }
+    if (Fullname?.lastname) {
+      update['Fullname.lastname'] = Fullname.lastname.trim()
+    }
+    if (password) {
+      update.password = await bcrypt.hash(password, 10)
+    }
+    if (profileImage) {
+      update.profileImage = profileImage
     }
 
-    const decoded = JWT.verify(token, Config.JWT_SECRET)
+    if (!Object.keys(update).length) {
+      return res.status(400).json({ msg: "Provide at least one profile field to update" })
+    }
 
-    const UpdateUser = await AuthModel.findOneAndUpdate({ id: decoded.id }, {
-      ...(firstname && { 'Fullname.firstname': firstname }),
-      ...(lastname && { 'Fullname.lastname': lastname }),
-      ...(password && { password: await bcrypt.hash(password, 10) }),
-      ...(profileImage && { profileImage: profileImage })
+    const user = await AuthModel.findByIdAndUpdate(req.user.id, update, {
+      new: true,
+      runValidators: true
     })
+    if (!user) {
+      return res.status(404).json({ msg: "User Not Found" })
+    }
 
-    const newtoken = JWT.sign({
-      id: UpdateUser,
-      email: UpdateUser.email,
-      Fullname: {
-        firstname,
-        lastname
-      }
+    const token = JWT.sign({
+      id: user._id,
+      email: user.email,
+      Fullname: user.Fullname
     }, Config.JWT_SECRET)
 
-    res.cookie("token", newtoken)
+    res.cookie("token", token, authCookieOptions)
+    return res.status(200).json({
+      msg: "Profile updated successfully",
+      user: {
+        id: user._id,
+        email: user.email,
+        Fullname: user.Fullname,
+        profileImage: user.profileImage
+      }
+    })
   } catch (err) {
     return res.status(500).json({
-      msg: "Interval Server Error",
-      error: err.error
+      msg: "Internal Server Error",
+      error: err.message
     })
   }
 }
@@ -341,7 +356,19 @@ export async function ForgetPassword(req, res) {
     user.resetPasswordOTPExpires = Date.now() + 10 * 60 * 1000
     await user.save()
 
-    await sendEmail(user.email, "Reset Password", `Your OTP is ${otp}`)
+    await sendEmail(
+      user.email,
+      "JobLystic password reset code",
+      `Your JobLystic password reset code is ${otp}. It expires in 10 minutes. If you did not request this, you can ignore this email.`,
+      `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:32px;color:#18181b">
+        <h1 style="color:#6d28d9;margin-bottom:8px">JobLystic</h1>
+        <h2>Password reset code</h2>
+        <p>Use this code to reset your JobLystic password:</p>
+        <p style="font-size:30px;font-weight:700;letter-spacing:8px;color:#6d28d9">${otp}</p>
+        <p>This code expires in 10 minutes. If you did not request a password reset, you can ignore this email.</p>
+        <p style="color:#71717a;font-size:13px">JobLystic — build your career with confidence.</p>
+      </div>`,
+    )
     return res.status(200).json({
       msg: "Otp Sent to email"
     })

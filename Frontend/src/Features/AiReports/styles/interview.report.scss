@@ -1,5 +1,6 @@
 .ir-page {
   min-height: 100vh;
+  min-height: 100dvh;
   color: var(--ui-ink);
   background: var(--ui-canvas);
   font-family: var(--ui-font-body);
@@ -96,14 +97,14 @@
   padding: 0;
 
   span {
-    color: #527c63;
+    color: var(--ir-accent-strong);
     font-size: 10px;
     font-weight: 750;
     letter-spacing: 0.1em;
   }
 
   strong {
-    color: #203a2c;
+    color: var(--ir-text);
     font-size: 14px;
     font-weight: 650;
   }
@@ -392,7 +393,7 @@
   border: 1px solid var(--ir-border);
   border-radius: 12px;
   background: var(--ir-surface);
-  box-shadow: 0 3px 10px rgb(32 58 44 / 5%);
+  box-shadow: var(--ui-shadow-card);
 }
 
 .ir-highlight-column h3 {
@@ -1165,6 +1166,11 @@
   border-radius: 7px;
 }
 
+.ir-footer__logo {
+  width: 118px;
+  max-height: 44px;
+}
+
 .ir-topbar-nav {
   display: flex;
   align-items: center;
@@ -1773,27 +1779,27 @@
     justify-content: center;
     box-sizing: border-box;
     padding: 0 14px;
-    border: 1px solid #b8cdbd;
+    border: 1px solid var(--ir-border);
     border-radius: 8px;
-    color: #315b43;
-    background: #e6efe8;
+    color: var(--ir-accent-strong);
+    background: var(--ir-surface-muted);
     font-size: 12px;
     font-weight: 680;
     line-height: 1.2;
     white-space: nowrap;
     text-decoration: none;
-    box-shadow: 0 1px 2px rgb(32 58 44 / 8%);
+    box-shadow: var(--ui-shadow-card);
 
     &:hover,
     &.is-current {
-      border-color: #315b43;
+      border-color: var(--ir-accent-strong);
       color: #fff;
-      background: #315b43;
-      box-shadow: 0 2px 6px rgb(32 58 44 / 18%);
+      background: var(--ir-accent-strong);
+      box-shadow: var(--ui-shadow-hover);
     }
 
     &:focus-visible {
-      outline: 3px solid rgb(82 124 99 / 40%);
+      outline: 3px solid color-mix(in srgb, var(--ir-accent) 40%, transparent);
       outline-offset: 2px;
     }
   }
@@ -3059,7 +3065,7 @@
   }
 
   .ir-card {
-    box-shadow: 0 5px 18px rgb(32 58 44 / 6%);
+    box-shadow: var(--ui-shadow-card);
   }
 
   .ir-overview-summary,
@@ -3126,19 +3132,19 @@
     font-size: 14px;
     font-weight: 700;
     line-height: 1.4;
-    box-shadow: 0 1px 3px rgb(32 58 44 / 10%);
+    box-shadow: var(--ui-shadow-card);
     transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 
     &:hover,
     &.is-current {
-      border-color: #315b43;
+      border-color: var(--ir-accent-strong);
       color: #fff;
-      background: #315b43;
-      box-shadow: 0 2px 6px rgb(32 58 44 / 18%);
+      background: var(--ir-accent-strong);
+      box-shadow: var(--ui-shadow-hover);
     }
 
     &:focus-visible {
-      outline: 3px solid rgb(82 124 99 / 40%);
+      outline: 3px solid color-mix(in srgb, var(--ir-accent) 40%, transparent);
       outline-offset: 2px;
     }
   }
@@ -3583,8 +3589,8 @@
 }
 
 .ir-preparation-detail .ir-roadmap-status option {
-  color: #203a2c;
-  background: #fff;
+  color: var(--ir-text);
+  background: var(--ir-surface);
 }
 
 .ir-preparation-detail .ir-roadmap-status i {
@@ -3613,8 +3619,8 @@
 }
 
 .ir-page[data-theme="dark"] .ir-preparation-detail .ir-roadmap-status option {
-  color: #e6eee8;
-  background: #10221b;
+  color: var(--ir-text);
+  background: var(--ir-surface);
 }
 
 .ir-preparation-detail .ir-study-panel-heading {

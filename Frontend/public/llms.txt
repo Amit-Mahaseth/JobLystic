@@ -1,0 +1,29 @@
+# Joblystics
+
+> Joblystics is an AI career-intelligence platform that helps users analyze resumes and projects, identify skill gaps, prepare for interviews, and create tailored ATS-friendly resumes.
+
+Joblystics provides public product information on its landing page and account-based career tools after sign-in. AI reports, project analyses, resume exports, profiles, and personal data are available only through the authenticated application.
+
+## Public pages
+
+- [Joblystics home](/): Overview of resume analysis, project analysis, readiness reporting, interview preparation, and AI resume building.
+- [Sign in](/login): Sign in to an existing Joblystics account.
+- [Create account](/register): Create a Joblystics account for access to personal career reports.
+- [Reset password](/forgot-password): Start the account password recovery process.
+
+## Platform capabilities
+
+- [Resume readiness analysis](/): Upload a PDF resume and a target role or job description to receive career-readiness, role alignment, skill gap, interview question, and improvement information. This workflow requires sign-in.
+- [Project analysis](/): Submit a public GitHub repository and optionally a deployed website for architecture, code-quality, testing, security, scalability, performance, and accessibility review. This workflow requires sign-in.
+- [Career report](/dashboard): View scores, readiness levels, role alignment, prioritized skill gaps, learning roadmaps, and technical or behavioral interview questions. This is an authenticated page.
+- [AI resume builder](/dashboard): Build and edit an ATS-friendly resume from a completed report and export it as a PDF. This is an authenticated page.
+- [AI Library](/ai-library): Browse generated reports, resumes, and project analyses associated with the signed-in account. This is an authenticated page.
+
+## Documentation
+
+- [Project README](https://github.com/Amit-Mahaseth/JobLystic): Repository overview, architecture, setup instructions, technology stack, and feature documentation.
+
+## Optional
+
+- [ARD manifest](/.well-known/ard.json): Machine-readable Agentic Resource Discovery manifest for this application.
+- [Legacy AI catalog](/ai-catalog.json): Compatibility entry source for older Agentic Resource Discovery and AI catalog consumers.

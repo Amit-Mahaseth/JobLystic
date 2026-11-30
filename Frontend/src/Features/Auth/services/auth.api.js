@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const api = axios.create({
-  baseURL: "http://localhost:3000",
+  baseURL: import.meta.env.VITE_AUTH_API_URL || "http://localhost:3000",
   withCredentials: true
 })
 
@@ -49,6 +49,38 @@ export async function Login({ email, password }) {
  */
 export async function Logout() {
   const response = await api.post('/api/auth/logout')
+  return response.data
+}
+
+export function GetGoogleAuthUrl() {
+  return api.getUri({ url: '/api/auth/google' })
+}
+
+export async function RequestPasswordReset({ email }) {
+  const response = await api.post('/api/auth/forgot-password', { email })
+  return response.data
+}
+
+export async function VerifyPasswordResetOtp({ email, otp }) {
+  const response = await api.post('/api/auth/verify-reset-otp', { email, otp })
+  return response.data
+}
+
+export async function ResetPassword({ email, otp, newpassword }) {
+  const response = await api.post('/api/auth/reset-password', {
+    email,
+    otp,
+    newpassword,
+  })
+  return response.data
+}
+
+export async function UpdateProfile({ Fullname, password, profileImage }) {
+  const response = await api.post('/api/auth/update', {
+    Fullname,
+    ...(password ? { password } : {}),
+    ...(profileImage ? { profileImage } : {}),
+  })
   return response.data
 }
 

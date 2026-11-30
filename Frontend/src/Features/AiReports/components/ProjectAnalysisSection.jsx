@@ -2,6 +2,14 @@ import { useEffect, useState } from 'react'
 import { UseAiReport } from '../hook/UseAiReport.js'
 import '../styles/project-analysis.scss'
 
+function hasSourceErrors(project, source) {
+	const errorSources = source === 'deployed' ? ['deployed', 'lighthouse'] : ['github']
+	return project?.errors?.some((error) => {
+		const errorSource = typeof error?.source === 'string' ? error.source.toLowerCase() : ''
+		return errorSources.some((candidate) => errorSource.startsWith(candidate))
+	}) ?? false
+}
+
 function FindingsList({ title, items, emptyLabel = 'No findings returned.' }) {
 	return (
 		<section className="ir-project-findings__group">
@@ -29,25 +37,37 @@ function Score({ label, value }) {
 	)
 }
 
-export function ProjectResult({ project }) {
-	const analysis = project.analysis || project
+export function ProjectResult({ project, availableProject, actions }) {
+	const analysis = project?.analysis || project || {}
 	const github = analysis.Github
 	const deployed = analysis.Deployed
 	const repositories = github?.repositories || []
+	const projectName = project?.ProjectName || availableProject?.name || 'Project'
 
 	return (
 		<article className="ir-project-result">
 			<header className="ir-project-result__header">
 				<div>
 					<p className="ir-project-result__eyebrow">RESUME PROJECT</p>
-					<h3>{project.ProjectName}</h3>
+					<h3>{projectName}</h3>
 				</div>
 				<div className="ir-project-result__sources">
 					{github && <span>GitHub review</span>}
 					{deployed && <span>Deployment review</span>}
-					{!github && !deployed && <span>Review unavailable</span>}
+					{!github && !deployed && <span>{availableProject ? 'Not analyzed yet' : 'Review unavailable'}</span>}
 				</div>
+				{actions}
 			</header>
+
+			{availableProject?.githubUrl && (
+				<a className="ir-project-available__link" href={availableProject.githubUrl} target="_blank" rel="noreferrer">Open repository</a>
+			)}
+			{availableProject?.deployedUrl && (
+				<a className="ir-project-available__link" href={availableProject.deployedUrl} target="_blank" rel="noreferrer">Open live site</a>
+			)}
+			{availableProject && !availableProject.githubUrl && !availableProject.deployedUrl && (
+				<p className="ir-project-available__missing">No repository or deployed-site link was matched to this project.</p>
+			)}
 
 			{repositories.map((repository) => (
 				<section className="ir-project-repository" key={repository.url || repository.name}>
@@ -110,7 +130,7 @@ export function ProjectResult({ project }) {
 				</section>
 			)}
 
-			{project.errors?.length > 0 && (
+			{project?.errors?.length > 0 && (
 				<div className="ir-project-source-errors" role="note">
 					<strong>Some sources could not be reviewed.</strong>
 					{project.errors.map((error, index) => (
@@ -123,20 +143,35 @@ export function ProjectResult({ project }) {
 }
 
 export default function ProjectAnalysisSection({ reportId }) {
-	const { AnalysisProject, HandleGetProjectAnalysis, HandleProjectAnalysisReport } = UseAiReport()
-	const [analyzing, setAnalyzing] = useState(false)
-	const [hasRun, setHasRun] = useState(false)
-	const [error, setError] = useState('')
+	const {
+		AnalysisProject,
+		HandleGetAvailableProjects,
+		HandleGetProjectAnalysis,
+		HandleProjectAnalysisReport,
+	} = UseAiReport()
+	const [discovery, setDiscovery] = useState({ reportId: null, projects: [] })
+	const [loadedReportId, setLoadedReportId] = useState(null)
+	const [discoveringReportId, setDiscoveringReportId] = useState(null)
+	const [analyzingKey, setAnalyzingKey] = useState('')
+	const [errorState, setErrorState] = useState({ reportId: null, message: '' })
+	const availableProjects = discovery.reportId === reportId ? discovery.projects : []
+	const hasDiscoveredProjects = discovery.reportId === reportId
+	const discovering = discoveringReportId === reportId
+	const isAnalyzing = analyzingKey.startsWith(`${reportId}:`)
+	const error = errorState.reportId === reportId ? errorState.message : ''
+	const setError = (message) => setErrorState({ reportId, message })
 
 	useEffect(() => {
 		let active = true
 
 		HandleGetProjectAnalysis(reportId).then((result) => {
 			if (!active) return
-			if (result?.success) {
-				setHasRun(Boolean(result.analyzed))
-			} else {
-				setError(result?.message || 'Saved project analysis could not be loaded.')
+			setLoadedReportId(reportId)
+			if (!result?.success) {
+				setErrorState({
+					reportId,
+					message: result?.message || 'Saved project analysis could not be loaded.',
+				})
 			}
 		})
 
@@ -145,22 +180,58 @@ export default function ProjectAnalysisSection({ reportId }) {
 		}
 	}, [HandleGetProjectAnalysis, reportId])
 
-	const handleAnalyze = async () => {
-		setAnalyzing(true)
+	const handleFindProjects = async () => {
+		setDiscoveringReportId(reportId)
 		setError('')
-		setHasRun(false)
 
 		try {
-			const result = await HandleProjectAnalysisReport(reportId)
+			const result = await HandleGetAvailableProjects(reportId)
 			if (result?.success) {
-				setHasRun(true)
+				setDiscovery({ reportId, projects: result.projects || [] })
 			} else {
+				setError(result?.message || 'Projects could not be found. Please try again.')
+			}
+		} finally {
+			setDiscoveringReportId(null)
+		}
+	}
+
+	const handleAnalyzeProject = async (project, source) => {
+		const key = `${reportId}:${project.name}:${source}`
+		setAnalyzingKey(key)
+		setError('')
+
+		try {
+			const result = await HandleProjectAnalysisReport(reportId, project.name, source)
+			if (!result?.success) {
 				setError(result?.message || 'Project analysis failed. Please try again.')
 			}
 		} finally {
-			setAnalyzing(false)
+			setAnalyzingKey('')
 		}
 	}
+
+	const savedAnalysisProjects = loadedReportId === reportId ? AnalysisProject || [] : []
+	const analyzedByName = new Map(
+		savedAnalysisProjects.map((project) => [
+			project.ProjectName?.trim().toLowerCase(),
+			project,
+		]),
+	)
+	const hasRun = savedAnalysisProjects.length > 0
+	const savedProjectsForReport = savedAnalysisProjects.map((project) => ({
+		name: project.ProjectName,
+		githubUrl: project.Github?.repositories?.[0]?.url || null,
+		deployedUrl: project.Deployed?.url || null,
+	}))
+	const projectsToShow = hasDiscoveredProjects
+		? [
+			...availableProjects,
+			...savedProjectsForReport.filter((savedProject) => !availableProjects.some(
+				(project) => project.name?.trim().toLowerCase() === savedProject.name?.trim().toLowerCase(),
+			)),
+		]
+		: savedProjectsForReport
 
 	return (
 		<section className="ir-project-analysis" aria-labelledby="ir-project-analysis-title">
@@ -168,42 +239,80 @@ export default function ProjectAnalysisSection({ reportId }) {
 				<div>
 					<p className="ir-project-analysis__kicker">PORTFOLIO REVIEW</p>
 					<h2 id="ir-project-analysis-title">Project analysis</h2>
-					<p>Find projects and links in the uploaded resume, then review the available source code and live-site evidence.</p>
+					<p>Find projects in the uploaded resume, then choose whether to review linked source code or a live deployment.</p>
 				</div>
-				<button type="button" onClick={handleAnalyze} disabled={analyzing}>
-					{analyzing ? 'Analyzing projects…' : hasRun ? 'Run analysis again' : 'Analyze resume projects'}
+				<button type="button" onClick={handleFindProjects} disabled={discovering || isAnalyzing}>
+					{discovering ? 'Finding projects…' : hasDiscoveredProjects ? 'Refresh project list' : 'Find projects'}
 				</button>
 			</header>
 
 			{error && <p className="ir-project-analysis__error" role="alert">{error}</p>}
 
-			{analyzing && (
+			{discovering && (
 				<div className="ir-project-analysis__status" role="status">
 					<span className="ir-project-analysis__spinner" aria-hidden="true" />
-					<div><strong>Reviewing projects</strong><p>Collecting available repository and deployment evidence.</p></div>
+					<div><strong>Finding resume projects</strong><p>Matching project names with the repository and deployment links in your resume.</p></div>
 				</div>
 			)}
 
-			{!analyzing && hasRun && AnalysisProject?.length === 0 && (
+			{!discovering && hasDiscoveredProjects && projectsToShow.length === 0 && (
 				<div className="ir-project-analysis__empty">
 					<span aria-hidden="true">↗</span>
-					<h3>No project links found</h3>
-					<p>The resume did not contain a project repository or deployment link to review.</p>
+					<h3>No projects found</h3>
+					<p>No project names could be identified in the resume.</p>
 				</div>
 			)}
 
-			{!analyzing && hasRun && AnalysisProject?.length > 0 && (
+			{!discovering && projectsToShow.length > 0 && (
 				<>
 					<div className="ir-project-analysis__summary">
-						<strong>{AnalysisProject.length}</strong>
-						<span>{AnalysisProject.length === 1 ? 'project reviewed' : 'projects reviewed'}</span>
+						<strong>{projectsToShow.length}</strong>
+						<span>{projectsToShow.length === 1 ? 'project found' : 'projects found'}</span>
 					</div>
 					<div className="ir-project-analysis__results">
-						{AnalysisProject.map((project, index) => (
-							<ProjectResult key={`${project.ProjectName}-${index}`} project={project} />
-						))}
+						{projectsToShow.map((project, index) => {
+							const savedAnalysis = analyzedByName.get(project.name?.trim().toLowerCase())
+							const githubKey = `${reportId}:${project.name}:github`
+							const deployedKey = `${reportId}:${project.name}:deployed`
+							const githubNeedsRetry = hasSourceErrors(savedAnalysis, 'github')
+							const deployedNeedsRetry = hasSourceErrors(savedAnalysis, 'deployed')
+
+							return (
+								<ProjectResult
+									key={`${project.name}-${index}`}
+									project={savedAnalysis}
+									availableProject={project}
+									actions={(
+										<div className="ir-project-available__actions">
+											<button
+												type="button"
+												disabled={!project.githubUrl || Boolean(analyzingKey) || (Boolean(savedAnalysis?.Github) && !githubNeedsRetry)}
+												onClick={() => handleAnalyzeProject(project, 'github')}
+											>
+												{analyzingKey === githubKey ? 'Reviewing GitHub…' : githubNeedsRetry ? 'Retry GitHub review' : savedAnalysis?.Github ? 'GitHub reviewed' : 'Review GitHub'}
+											</button>
+											<button
+												type="button"
+												disabled={!project.deployedUrl || Boolean(analyzingKey) || (Boolean(savedAnalysis?.Deployed) && !deployedNeedsRetry)}
+												onClick={() => handleAnalyzeProject(project, 'deployed')}
+											>
+												{analyzingKey === deployedKey ? 'Reviewing site…' : deployedNeedsRetry ? 'Retry site review' : savedAnalysis?.Deployed ? 'Site reviewed' : 'Review live site'}
+											</button>
+										</div>
+									)}
+								/>
+							)
+						})}
 					</div>
 				</>
+			)}
+
+			{!discovering && !hasDiscoveredProjects && !hasRun && (
+				<div className="ir-project-analysis__empty">
+					<span aria-hidden="true">↗</span>
+					<h3>Explore your resume projects</h3>
+					<p>Find project names and matching links before choosing which source to review.</p>
+				</div>
 			)}
 		</section>
 	)

@@ -37,10 +37,17 @@ export const LoginValidationRule = [
 
 /** Validation rule chain for profile update */
 export const updateValidationRule = [
-  body("email").isEmail().withMessage("Email is Invalid"),
-  body("password").isLength({ min: 6 }).withMessage("Password must be at least 6 characters long"),
-  body("Fullname.firstname").notEmpty().withMessage("First name is required"),
-  body("Fullname.lastname").notEmpty().withMessage("Last name is required"),
+  body("Fullname").optional().isObject().withMessage("Full name must be an object"),
+  body("Fullname.firstname").optional().trim().notEmpty().withMessage("First name cannot be empty"),
+  body("Fullname.lastname").optional().trim().notEmpty().withMessage("Last name cannot be empty"),
+  body("password")
+    .optional({ checkFalsy: true })
+    .isLength({ min: 6 })
+    .withMessage("Password must be at least 6 characters long"),
+  body("profileImage")
+    .optional({ checkFalsy: true })
+    .isURL()
+    .withMessage("Profile image must be a valid URL"),
   validate
 ]
 

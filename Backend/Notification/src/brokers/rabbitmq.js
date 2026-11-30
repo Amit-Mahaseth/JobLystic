@@ -9,9 +9,37 @@ let connection, channel;
  * @returns {Promise<void>}
  */
 export async function ConnectToRabbitMQ() {
-  connection = await amqp.connect(config.RABBITMQ_URI)
-  channel = await connection.createChannel()
-  console.log('Connected To RabbitMQ')
+  try {
+    connection = await amqp.connect(config.RABBITMQ_URI)
+
+    connection.on('error', (error) => {
+      console.error('RabbitMQ Connection Error:', error.message)
+    })
+
+    connection.on('close', () => {
+      console.log('RabbitMQ Connection Closed')
+      connection = null
+      channel = null
+    })
+
+    channel = await connection.createChannel()
+
+    channel.on('error', (error) => {
+      console.error('RabbitMQ Channel Error:', error.message)
+    })
+
+    channel.on('close', () => {
+      console.log('RabbitMQ Channel Closed')
+      channel = null
+    })
+
+    console.log('RabbitMQ Connected Successfully')
+  } catch (error) {
+    console.error('RabbitMQ Connection Failed:', error.message)
+    connection = null
+    channel = null
+    throw error
+  }
 }
 
 /**
@@ -21,12 +49,19 @@ export async function ConnectToRabbitMQ() {
  * @param {Object} message - Object payload to serialize and publish.
  * @returns {Promise<void>}
  */
+
 export async function PublishToQueue(queueName, message) {
   if (!channel) {
     await ConnectToRabbitMQ()
   }
+
   await channel.assertQueue(queueName, { durable: true })
-  channel.sendToQueue(queueName, Buffer.from(JSON.stringify(message)))
+
+  channel.sendToQueue(
+    queueName,
+    Buffer.from(JSON.stringify(message)),
+    { persistent: true }
+  )
 }
 
 /**
@@ -47,8 +82,10 @@ export async function SubscribeToQueue(queueName, callback) {
     try {
       await callback(JSON.parse(msg.content.toString()))
       channel.ack(msg)
-    } catch (error) {
-      console.error(`Failed to process ${queueName} message:`, error)
-    }
+    }catch (error) {
+  console.error(`Failed to process ${queueName}:`, error)
+
+  channel.nack(msg, false, true)
+}
   })
 }

@@ -1,5 +1,5 @@
 {
-  "name": "notification",
+  "name": "ai",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
@@ -21,6 +21,7 @@
     "cors": "^2.8.6",
     "dotenv": "^18.0.3",
     "express": "^5.2.1",
+    "express-rate-limit": "^8.7.5",
     "firecrawl": "^4.51.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.10.2",
@@ -29,6 +30,7 @@
     "pdf-parse": "^2.4.5",
     "pdfjs-dist": "^6.5.438",
     "puppeteer": "^25.15.0",
+    "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   }
 }

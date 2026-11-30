@@ -1,401 +1,135 @@
-import SendEmail from '../utils/email.js';
-import { SubscribeToQueue } from './rabbitmq.js';
+import SendEmail from '../utils/email.js'
+import { SubscribeToQueue } from './rabbitmq.js'
 
-/**
- * Initializes RabbitMQ event listeners for notification queues (`user_registered` and `user_logged_in`).
- * Consumes published event payloads and triggers transactional email templates via Nodemailer.
- *
- * @returns {Promise<void>}
- */
+const emailLayout = (content) => `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="x-apple-disable-message-reformatting">
+    <title>JobLystic</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#f4f2fb;font-family:Arial,Helvetica,sans-serif;color:#211b37">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4f2fb" style="width:100%;background-color:#f4f2fb">
+      <tr>
+        <td align="center" style="padding:32px 16px">
+          <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;border-collapse:separate;border-spacing:0">
+            <tr>
+              <td bgcolor="#211b37" style="padding:26px 32px;border-radius:16px 16px 0 0">
+                <div style="color:#fff;font-size:24px;font-weight:700;letter-spacing:-.4px">JobLystic</div>
+                <div style="margin-top:5px;color:#d9d2f3;font-size:11px;font-weight:700;letter-spacing:1.6px">AI CAREER INTELLIGENCE</div>
+              </td>
+            </tr>
+            <tr>
+              <td bgcolor="#ffffff" style="padding:36px 32px;background-color:#ffffff">
+                ${content}
+              </td>
+            </tr>
+            <tr>
+              <td bgcolor="#ffffff" style="padding:0 32px">
+                <div style="height:1px;background-color:#ece9f4;font-size:1px;line-height:1px">&nbsp;</div>
+              </td>
+            </tr>
+            <tr>
+              <td bgcolor="#ffffff" style="padding:20px 32px 26px;border-radius:0 0 16px 16px;color:#777287;font-size:12px;line-height:1.6">
+                JobLystic helps you understand your career readiness and prepare for your next opportunity.<br>
+                © JobLystic · Career readiness, interview preparation, and resume insights
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`
+
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+})[character])
+
 async function StartListener() {
-    await SubscribeToQueue('user_registered', async (data) => {
-        const {email,Fullname:{firstname,lastname}}=data;
-      const Template = `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Welcome to Our Music Platform</title>
-</head>
-
-<body style="
-  margin: 0;
-  padding: 0;
-  background-color: #f4f4f5;
-  font-family: Arial, Helvetica, sans-serif;
-">
-
-  <table width="100%" cellpadding="0" cellspacing="0" border="0">
-    <tr>
-      <td align="center" style="padding: 40px 15px;">
-
-        <!-- Main Card -->
-        <table
-          width="600"
-          cellpadding="0"
-          cellspacing="0"
-          border="0"
-          style="
-            max-width: 600px;
-            width: 100%;
-            background: #ffffff;
-            border-radius: 16px;
-            overflow: hidden;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
-          "
-        >
-
-          <!-- Header -->
-          <tr>
-            <td
-              align="center"
-              style="
-                background: linear-gradient(135deg, #7c3aed, #ec4899);
-                padding: 40px 20px;
-              "
-            >
-
-              <!-- Music Icon -->
-              <div style="
-                font-size: 48px;
-                margin-bottom: 15px;
-              ">
-                🎵 🎧 🎶
-              </div>
-
-              <h1 style="
-                margin: 0;
-                color: #ffffff;
-                font-size: 30px;
-                font-weight: 700;
-              ">
-                Welcome to the Music Family!
-              </h1>
-
-              <p style="
-                margin: 12px 0 0;
-                color: #f3e8ff;
-                font-size: 16px;
-              ">
-                Your journey into the world of music starts here.
-              </p>
-
-            </td>
-          </tr>
-
-          <!-- Content -->
-          <tr>
-            <td style="padding: 40px 35px;">
-
-              <h2 style="
-                margin: 0 0 15px;
-                color: #18181b;
-                font-size: 24px;
-              ">
-                Hey ${firstname} ${lastname}! 👋
-              </h2>
-
-              <p style="
-                color: #52525b;
-                font-size: 16px;
-                line-height: 1.7;
-                margin: 0 0 18px;
-              ">
-                We're excited to have you join us
-                on our platform.
-              </p>
-
-              <p style="
-                color: #52525b;
-                font-size: 16px;
-                line-height: 1.7;
-                margin: 0 0 25px;
-              ">
-                Discover new sounds, explore amazing artists,
-                create playlists, and enjoy your favorite music
-                whenever inspiration strikes. 🎧
-              </p>
-
-              <!-- Feature Box -->
-              <table
-                width="100%"
-                cellpadding="0"
-                cellspacing="0"
-                style="
-                  background: #faf5ff;
-                  border-radius: 12px;
-                  margin-bottom: 30px;
-                "
-              >
-                <tr>
-                  <td style="padding: 22px;">
-
-                    <p style="
-                      margin: 0 0 12px;
-                      color: #18181b;
-                      font-size: 15px;
-                    ">
-                      🎵 <strong>Discover Music</strong>
-                    </p>
-
-                    <p style="
-                      margin: 0 0 12px;
-                      color: #18181b;
-                      font-size: 15px;
-                    ">
-                      🎤 <strong>Explore Artists</strong>
-                    </p>
-
-                    <p style="
-                      margin: 0;
-                      color: #18181b;
-                      font-size: 15px;
-                    ">
-                      ❤️ <strong>Create Your Collection</strong>
-                    </p>
-
-                  </td>
-                </tr>
-              </table>
-
-              <!-- CTA -->
-              <table
-                cellpadding="0"
-                cellspacing="0"
-                border="0"
-                style="margin: 0 auto 30px;"
-              >
-                <tr>
-                  <td
-                    align="center"
-                    style="
-                      border-radius: 10px;
-                      background: #7c3aed;
-                    "
-                  >
-                    <a
-                      href="https://yourwebsite.com"
-                      style="
-                        display: inline-block;
-                        padding: 14px 30px;
-                        color: #ffffff;
-                        text-decoration: none;
-                        font-size: 16px;
-                        font-weight: 600;
-                      "
-                    >
-                      🎧 Start Listening
-                    </a>
-                  </td>
-                </tr>
-              </table>
-
-              <p style="
-                color: #52525b;
-                font-size: 15px;
-                line-height: 1.6;
-                margin: 0;
-              ">
-                Thanks for choosing us. We're looking forward to
-                being part of your musical journey. 🎶
-              </p>
-
-              <p style="
-                color: #18181b;
-                font-size: 15px;
-                line-height: 1.6;
-                margin: 25px 0 0;
-              ">
-                Best regards,<br />
-                <strong>The Music Team 🎵</strong>
-              </p>
-
-            </td>
-          </tr>
-
-          <!-- Footer -->
-          <tr>
-            <td
-              align="center"
-              style="
-                background: #18181b;
-                padding: 25px 20px;
-              "
-            >
-              <p style="
-                margin: 0 0 8px;
-                color: #ffffff;
-                font-size: 14px;
-                font-weight: 600;
-              ">
-                🎶 Keep the music playing!
-              </p>
-
-              <p style="
-                margin: 0;
-                color: #a1a1aa;
-                font-size: 12px;
-              ">
-                © 2026 Your Music Platform. All rights reserved.
-              </p>
-
-            </td>
-          </tr>
-
-        </table>
-
-      </td>
-    </tr>
-  </table>
-
-</body>
-</html>
-`;
-      await SendEmail(email,'Welcome to Our Service','',Template)
-    })
-
-    await SubscribeToQueue('user_logged_in',async (data)=>{
-      const {email,Fullname:{firstname,lastname}}=data;
-      const LoginTemplate = `
-<!DOCTYPE html>
-<html>
-<body style="
-  margin:0;
-  padding:0;
-  background:#f4f4f5;
-  font-family:Arial,Helvetica,sans-serif;
-">
-
-<table width="100%" cellpadding="0" cellspacing="0">
-  <tr>
-    <td align="center" style="padding:40px 15px;">
-
-      <table width="600" style="
-        max-width:600px;
-        width:100%;
-        background:#ffffff;
-        border-radius:16px;
-        overflow:hidden;
-      ">
-
-        <!-- Header -->
+  await SubscribeToQueue('user_registered', async ({ email, Fullname }) => {
+    const name = `${Fullname.firstname} ${Fullname.lastname}`
+    const safeName = escapeHtml(name)
+    const template = emailLayout(`
+      <div style="display:inline-block;padding:7px 11px;border-radius:20px;background-color:#f0ebff;color:#5638d5;font-size:11px;font-weight:700;letter-spacing:1px">ACCOUNT READY</div>
+      <h1 style="margin:20px 0 12px;color:#211b37;font-size:30px;line-height:1.2;letter-spacing:-.6px">Welcome to JobLystic,<br>${safeName}!</h1>
+      <p style="margin:0 0 28px;color:#5e596f;font-size:16px;line-height:1.7">Your next career move starts here. We’ll help you turn your experience into a clear, practical plan.</p>
+      <h2 style="margin:0 0 16px;color:#211b37;font-size:18px;line-height:1.4">Make the most of your account</h2>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">
         <tr>
-          <td align="center" style="
-            background:#18181b;
-            padding:40px 20px;
-          ">
-
-            <div style="font-size:45px;">
-              🔐 🎧 🎵
-            </div>
-
-            <h1 style="
-              color:#ffffff;
-              margin:15px 0 0;
-            ">
-              Login Successful
-            </h1>
-
+          <td width="42" valign="top" style="width:42px;padding:12px 0;border-bottom:1px solid #ece9f4;color:#6848e8;font-size:13px;font-weight:700">01</td>
+          <td valign="top" style="padding:12px 0;border-bottom:1px solid #ece9f4">
+            <strong style="color:#211b37;font-size:14px">Check your career readiness</strong><br>
+            <span style="color:#6b667b;font-size:13px;line-height:1.6">Compare your resume with the role you want.</span>
           </td>
         </tr>
-
-        <!-- Content -->
         <tr>
-          <td style="padding:40px 35px;">
-
-            <h2>
-              Hey ${firstname}! 👋
-            </h2>
-
-            <p style="
-              color:#52525b;
-              font-size:16px;
-              line-height:1.7;
-            ">
-              You have successfully logged into your account. 🎉
-            </p>
-
-            <!-- Login Info -->
-            <div style="
-              background:#f4f4f5;
-              padding:20px;
-              border-radius:12px;
-              margin:25px 0;
-            ">
-
-              <p style="margin:0 0 12px;">
-                🔐 <strong>Login Status:</strong> Successful
-              </p>
-
-              <p style="margin:0 0 12px;">
-                📧 <strong>Account:</strong> ${email}
-              </p>
-
-              <p style="margin:0;">
-                🎵 <strong>Platform:</strong> Music Platform
-              </p>
-
-            </div>
-
-            <p style="
-              color:#52525b;
-              font-size:15px;
-              line-height:1.6;
-            ">
-              If this was you, you can safely continue enjoying
-              your music. 🎶
-            </p>
-
-            <p style="
-              color:#dc2626;
-              font-size:14px;
-              line-height:1.6;
-            ">
-              ⚠️ If you don't recognize this login, please
-              secure your account immediately.
-            </p>
-
-            <p style="margin-top:30px;">
-              Stay safe and keep listening! 🎧<br><br>
-              <strong>The Music Team</strong>
-            </p>
-
+          <td width="42" valign="top" style="width:42px;padding:12px 0;border-bottom:1px solid #ece9f4;color:#6848e8;font-size:13px;font-weight:700">02</td>
+          <td valign="top" style="padding:12px 0;border-bottom:1px solid #ece9f4">
+            <strong style="color:#211b37;font-size:14px">Get a focused action plan</strong><br>
+            <span style="color:#6b667b;font-size:13px;line-height:1.6">Find skill gaps and get practical next steps.</span>
           </td>
         </tr>
-
-        <!-- Footer -->
         <tr>
-          <td align="center" style="
-            background:#18181b;
-            padding:25px;
-            color:#a1a1aa;
-          ">
-
-            <p style="margin:0;">
-              🎶 Your music. Your vibe.
-            </p>
-
-            <p style="
-              font-size:12px;
-              margin-top:10px;
-            ">
-              © 2026 Your Music Platform
-            </p>
-
+          <td width="42" valign="top" style="width:42px;padding:12px 0;border-bottom:1px solid #ece9f4;color:#6848e8;font-size:13px;font-weight:700">03</td>
+          <td valign="top" style="padding:12px 0;border-bottom:1px solid #ece9f4">
+            <strong style="color:#211b37;font-size:14px">Prepare with confidence</strong><br>
+            <span style="color:#6b667b;font-size:13px;line-height:1.6">Practice interview questions tailored to your goals.</span>
           </td>
         </tr>
-
+        <tr>
+          <td width="42" valign="top" style="width:42px;padding:12px 0;color:#6848e8;font-size:13px;font-weight:700">04</td>
+          <td valign="top" style="padding:12px 0">
+            <strong style="color:#211b37;font-size:14px">Showcase your experience</strong><br>
+            <span style="color:#6b667b;font-size:13px;line-height:1.6">Build an ATS-friendly resume and review your projects.</span>
+          </td>
+        </tr>
       </table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin-top:26px">
+        <tr>
+          <td bgcolor="#f4f1ff" style="padding:18px 20px;border-radius:12px;background-color:#f4f1ff">
+            <strong style="color:#4930bd;font-size:14px">Your first step</strong>
+            <p style="margin:6px 0 0;color:#514b67;font-size:13px;line-height:1.6">Sign in, add your resume, and include a target job description to get your personalized career-readiness report.</p>
+          </td>
+        </tr>
+      </table>
+      <p style="margin:28px 0 0;color:#5e596f;font-size:14px;line-height:1.6">We’re glad you’re here.<br><strong style="color:#211b37">The JobLystic Team</strong></p>
+    `)
 
-    </td>
-  </tr>
-</table>
+    await SendEmail(
+      email,
+      'Welcome to JobLystic',
+      `Welcome to JobLystic, ${name}!\n\nYour next career move starts here. Sign in, add your resume, and include a target job description to get your personalized career-readiness report, skill-gap action plan, interview practice, and resume insights.\n\nThe JobLystic Team`,
+      template,
+    )
+  })
 
-</body>
-</html>
-`;
-await SendEmail(email,'Login Notification','',LoginTemplate)
-    })
+  await SubscribeToQueue('user_logged_in', async ({ email, Fullname }) => {
+    const safeName = escapeHtml(Fullname.firstname)
+    const safeEmail = escapeHtml(email)
+    const template = emailLayout(`
+      <h1 style="font-size:24px">New sign-in to your account</h1>
+      <p style="line-height:1.6;color:#52525b">Hi ${safeName}, your JobLystic account was just accessed.</p>
+      <p style="padding:16px;background:#f4f4f5;border-radius:10px;line-height:1.6">
+        <strong>Account:</strong> ${safeEmail}<br>
+        <strong>Service:</strong> JobLystic
+      </p>
+      <p style="line-height:1.6;color:#52525b">If this was you, no action is needed. If you don't recognize this sign-in, reset your password and secure your account.</p>
+      <p style="margin-top:28px">Stay safe,<br><strong>The JobLystic Team</strong></p>
+    `)
+
+    await SendEmail(
+      email,
+      'New sign-in to your JobLystic account',
+      `Hi ${Fullname.firstname}, your JobLystic account (${email}) was just accessed. If this was you, no action is needed. If you don't recognize this sign-in, reset your password and secure your account.`,
+      template,
+    )
+  })
 }
-export default StartListener;
+
+export default StartListener

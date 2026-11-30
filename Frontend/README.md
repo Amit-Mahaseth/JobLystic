@@ -58,7 +58,9 @@ Frontend/
 │   │       │   └── UseAuth.js             # Authentication custom hook
 │   │       ├── pages/
 │   │       │   ├── Login.jsx              # Sign-in page with Google OAuth
-│   │       │   └── Register.jsx           # Sign-up page
+│   │       │   ├── Register.jsx           # Sign-up page with Google OAuth
+│   │       │   ├── ForgotPassword.jsx     # Email OTP password recovery
+│   │       │   └── Profile.jsx            # Account profile settings
 │   │       ├── services/
 │   │       │   └── auth.api.js            # REST client for Auth service (Port 3000)
 │   │       ├── styles/                    # Auth styling
@@ -92,9 +94,11 @@ Frontend/
   - File removal and replacement controls.
 - **Instant Analysis Trigger**: Multi-part submission invoking AI analysis and redirecting immediately to the generated report.
 
-### 2. Authentication & Protected Routes (`/login`, `/register`)
+### 2. Authentication & Protected Routes (`/login`, `/register`, `/profile`)
 - Form-based registration and login with real-time feedback and validation.
-- Direct **Google OAuth 2.0** login button routing through the backend passport flow.
+- **Google OAuth 2.0** sign-in and registration through the backend Passport flow.
+- Email OTP password reset with code verification and password confirmation.
+- Authenticated profile updates for name, profile image URL, and password.
 - Seamless authentication check (`GetMe`) with cookie persistence.
 - `Protector` component automatically redirects unauthenticated users to `/login`.
 
@@ -127,7 +131,9 @@ Deep modular insights segmented across tabs and sub-routes:
 | :--- | :--- | :---: | :--- |
 | `/` | `Home` | Yes | Career intake workspace & PDF upload |
 | `/login` | `Login` | No | User login & Google OAuth |
-| `/register` | `Register` | No | User registration |
+| `/register` | `Register` | No | User registration & Google OAuth |
+| `/forgot-password` | `ForgotPassword` | No | Email OTP password reset |
+| `/profile` | `Profile` | Yes | Update account profile and password |
 | `/interviewAllreport` | `AllReports` | Yes | List of saved interview reports |
 | `/interview-report` | `InterviewReport` | Yes | Latest interview report overview |
 | `/interview-report/:section` | `InterviewReport` | Yes | Section-level navigation |
@@ -145,6 +151,11 @@ The frontend connects directly to two backend microservices with credentials ena
 - **AI Report Service**: `http://localhost:3002` (`/api/report/*`)
 
 Authentication relies on cross-origin HTTP-only cookies (`token`).
+Set `VITE_AUTH_API_URL` in the frontend environment when the Auth service is
+not available at `http://localhost:3000`.
+Set `VITE_AI_API_URL` to the deployed AI REST base (for example,
+`https://api.example.com/api/report`) and `VITE_AI_SOCKET_URL` to the deployed
+AI socket origin (for example, `https://api.example.com`) before building.
 
 ---
 

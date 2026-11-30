@@ -12,11 +12,9 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-transporter.verify((error, success) => {
+transporter.verify((error) => {
   if (error) {
     console.error('Error connecting to email server:', error);
-  } else {
-    console.log('Email server is ready to send messages');
   }
 });
 
@@ -33,14 +31,13 @@ transporter.verify((error, success) => {
 const sendEmail = async (to, subject, text, html) => {
   try {
     const info = await transporter.sendMail({
-      from: `"Loopify" <${config.EMAIL_USER}>`,
+      from: `"JobLystic" <${config.EMAIL_USER}>`,
       to,
       subject,
       text,
       html,
     });
 
-    console.log('Password reset email sent:', info.messageId);
     return info;
   } catch (error) {
     console.error('Error sending email:', error);

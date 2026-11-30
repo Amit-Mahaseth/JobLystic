@@ -1,14 +1,23 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import BrandLogo from './BrandLogo.jsx'
+import ToggleTheme from './ToggleTheme/ToggleTheme.jsx'
+import { UseAuth } from '../Features/Auth/hook/UseAuth.js'
 
 const navigationGroups = [
   {
-    label: 'Workspace',
+    label: '',
     items: [
+      { id: 'landing', label: 'Home', icon: 'home', to: '/' },
       { id: 'overview', label: 'Overview', icon: 'overview', section: 'overview' },
-      { id: 'assessment', label: 'New assessment', icon: 'assessment', section: 'new-assessment' },
-      { id: 'resume', label: 'Resume studio', icon: 'resume', section: 'resume-studio' },
-      { id: 'projects', label: 'Project analyzer', icon: 'projects', section: 'project-analyzer' },
+    ],
+  },
+  {
+    label: 'Features',
+    items: [
+      { id: 'assessment', label: 'Resume analysis', icon: 'assessment', section: 'new-assessment' },
+      { id: 'projects', label: 'Project analysis', icon: 'projects', section: 'project-analyzer' },
+      { id: 'resume', label: 'Resume builder', icon: 'resume', section: 'resume-studio' },
     ],
   },
   {
@@ -22,6 +31,7 @@ const navigationGroups = [
 
 function NavigationIcon({ name }) {
   const paths = {
+    home: <><path d="m3 10 9-7 9 7" /><path d="M5 9v12h14V9M9 21v-7h6v7" /></>,
     overview: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
     assessment: <><path d="M12 5v14M5 12h14" /><circle cx="12" cy="12" r="9" /></>,
     resume: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8m-8 4h6" /></>,
@@ -45,27 +55,60 @@ function NavigationIcon({ name }) {
   )
 }
 
-export default function WorkspaceNavigation({ active = 'overview' }) {
+function AccountAvatar({ user }) {
+  const [imageFailed, setImageFailed] = useState(false)
+
+  const initials = user.Fullname?.firstname?.[0] || user.email?.[0] || 'U'
+
+  return (
+    <span className="workspace-sidebar__account-avatar" aria-hidden="true">
+      {user.profileImage && !imageFailed ? (
+        <img src={user.profileImage} alt="" onError={() => setImageFailed(true)} />
+      ) : (
+        initials
+      )}
+    </span>
+  )
+}
+
+export default function WorkspaceNavigation({
+  active = 'overview',
+  menuContext,
+  onLogout,
+  logoutLoading = false,
+  logoutError = '',
+}) {
   const { pathname, hash } = useLocation()
+  const { user } = UseAuth()
   const [menuOpen, setMenuOpen] = useState(false)
-  const activeSection = pathname === '/'
+  const menuToggleRef = useRef(null)
+  const activeSection = pathname === '/' || pathname === '/dashboard'
     ? navigationGroups
       .flatMap((group) => group.items)
       .find((item) => item.section && `#${item.section}` === hash)?.id || active
     : active
 
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false)
+        menuToggleRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [menuOpen])
+
   return (
     <aside className={`workspace-sidebar${menuOpen ? ' is-menu-open' : ''}`} aria-label="Joblystics workspace navigation">
       <Link className="workspace-sidebar__brand" to="/" aria-label="Joblystics workspace">
-        <span className="workspace-sidebar__mark" aria-hidden="true">J</span>
-        <span>
-          <strong>Joblystics</strong>
-          <small>Career intelligence</small>
-        </span>
+        <BrandLogo className="workspace-sidebar__logo" alt="" />
       </Link>
 
       <div className="workspace-sidebar__controls">
         <button
+          ref={menuToggleRef}
           className="workspace-sidebar__menu-toggle"
           type="button"
           aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
@@ -86,10 +129,10 @@ export default function WorkspaceNavigation({ active = 'overview' }) {
       >
         {navigationGroups.map((group) => (
           <div className="workspace-sidebar__group" key={group.label}>
-            <p>{group.label}</p>
+            {group.label && <p>{group.label}</p>}
             {group.items.map((item) => {
               const isActive = activeSection === item.id
-              const to = item.to || (pathname === '/' ? `#${item.section}` : `/#${item.section}`)
+              const to = item.to || (pathname === '/' ? `#${item.section}` : `/dashboard#${item.section}`)
 
               return (
                 <Link
@@ -106,6 +149,41 @@ export default function WorkspaceNavigation({ active = 'overview' }) {
             })}
           </div>
         ))}
+        {user && (
+          <Link className="workspace-sidebar__account" to="/profile" onClick={() => setMenuOpen(false)}>
+            <AccountAvatar key={user.profileImage || 'account-avatar'} user={user} />
+            <span className="workspace-sidebar__account-copy">
+              <strong>{user.Fullname?.firstname || 'Your account'}</strong>
+              <small>{user.email}</small>
+            </span>
+          </Link>
+        )}
+        {(menuContext || onLogout) && (
+          <div className="workspace-sidebar__menu-footer">
+            {menuContext && (
+              <p className="workspace-sidebar__menu-context">
+                Workspace <span aria-hidden="true">/</span> <strong>{menuContext}</strong>
+              </p>
+            )}
+            <div className="workspace-sidebar__menu-actions">
+              <ToggleTheme />
+              {onLogout && (
+                <button
+                  className="workspace-logout"
+                  type="button"
+                  onClick={onLogout}
+                  disabled={logoutLoading}
+                >
+                  {logoutLoading ? 'Signing out...' : 'Log out'}
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 12h14m-6-6 6 6-6 6" />
+                  </svg>
+                </button>
+              )}
+            </div>
+            {logoutError && <p className="workspace-sidebar__menu-error" role="alert">{logoutError}</p>}
+          </div>
+        )}
       </nav>
     </aside>
   )

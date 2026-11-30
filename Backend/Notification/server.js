@@ -6,10 +6,15 @@ import app from './src/app.js'
 import { ConnectToRabbitMQ } from './src/brokers/rabbitmq.js'
 import StartListener from './src/brokers/listener.js'
 
-ConnectToRabbitMQ().then(StartListener).catch((err) => {
-  console.error('Error connecting to RabbitMQ:', err)
-})
+try {
+  await ConnectToRabbitMQ()
+  await StartListener()
 
-app.listen(3001, () => {
-  console.log('Notification Service is Running on Port 3001')
-})
+  const port = process.env.PORT || 3001
+  app.listen(port, () => {
+    console.log(`Notification service listening on port ${port}`)
+  })
+} catch (error) {
+  console.error('Notification service startup failed:', error)
+  process.exit(1)
+}

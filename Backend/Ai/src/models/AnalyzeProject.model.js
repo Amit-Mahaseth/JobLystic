@@ -1,5 +1,57 @@
 import mongoose from "mongoose";
 
+
+const LighthouseMetricSchema = new mongoose.Schema(
+  {
+    name: String,
+    value: String,
+    score: {
+      type: Number,
+      min: 0,
+      max: 1,
+      default: null,
+    },
+  },
+  { _id: false }
+);
+
+const LighthouseDeviceSchema = new mongoose.Schema(
+  {
+    categoryScores: {
+      performance: { type: Number, min: 0, max: 100, default: null },
+      accessibility: { type: Number, min: 0, max: 100, default: null },
+      bestPractices: { type: Number, min: 0, max: 100, default: null },
+      seo: { type: Number, min: 0, max: 100, default: null },
+    },
+    metrics: {
+      type: [LighthouseMetricSchema],
+      default: [],
+    },
+    issues: {
+      type: [String],
+      default: [],
+    },
+  },
+  { _id: false }
+);
+
+const LighthouseAuditSchema = new mongoose.Schema(
+  {
+    mobile: {
+      type: LighthouseDeviceSchema,
+      default: undefined,
+    },
+    desktop: {
+      type: LighthouseDeviceSchema,
+      default: undefined,
+    },
+    recommendations: {
+      type: [String],
+      default: [],
+    },
+  },
+  { _id: false }
+);
 const GitHubRepositorySchema = new mongoose.Schema(
   {
     name: String,
@@ -68,6 +120,10 @@ const DeployedProjectAnalyzeSchema = new mongoose.Schema(
     navigationIssues: [String],
     accessibilityIssues: [String],
     performanceFindings: [String],
+    lighthouseAudit: {
+  type: LighthouseAuditSchema,
+  default: undefined,
+},
     improvements: [String],
     limitations: [String],
   },
@@ -88,6 +144,18 @@ const ProjectAnalysisItemSchema = new mongoose.Schema(
       type: DeployedProjectAnalyzeSchema,
       default: undefined,
     },
+    errors: {
+  type: [mongoose.Schema.Types.Mixed],
+  default: [],
+},
+  }
+);
+
+const AvailableProjectSchema = new mongoose.Schema(
+  {
+    name: String,
+    githubUrl: { type: String, default: null },
+    deployedUrl: { type: String, default: null },
   },
   { _id: false }
 );
@@ -108,6 +176,14 @@ const AnalyzeProjectSchema = new mongoose.Schema(
     projects: {
       type: [ProjectAnalysisItemSchema],
       default: [],
+    },
+    availableProjects: {
+      type: [AvailableProjectSchema],
+      default: [],
+    },
+    availableProjectsFingerprint: {
+      type: String,
+      default: "",
     },
   },
   { timestamps: true }

@@ -405,6 +405,10 @@ const InterviewReportSchema=new mongoose.Schema({
         type:String,
         required:[true,"job Description is required"]
     },
+    sourceFingerprint: {
+        type: String,
+        default: "",
+    },
  resume: {
     type: resumeSnapshotSchema,
     required: true,

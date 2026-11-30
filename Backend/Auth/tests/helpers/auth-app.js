@@ -7,6 +7,8 @@ export const mocks = {
   hash: jest.fn(),
   compare: jest.fn(),
   sign: jest.fn(),
+  verify: jest.fn(),
+  findByIdAndUpdate: jest.fn(),
   publish: jest.fn(),
   sendEmail: jest.fn(),
   authenticate: jest.fn()
@@ -24,13 +26,17 @@ process.env.GOOGLE_CLIENT_SECRET = 'test-client-secret'
 process.env.GOOGLE_CALLBACK_URL = 'http://localhost/api/auth/google/callback'
 
 await jest.unstable_mockModule('../../src/models/auth.models.js', () => ({
-  default: {findOne: mocks.findOne, create: mocks.create}
+  default: {
+    findOne: mocks.findOne,
+    create: mocks.create,
+    findByIdAndUpdate: mocks.findByIdAndUpdate
+  }
 }))
 await jest.unstable_mockModule('bcrypt', () => ({
   default: {hash: mocks.hash, compare: mocks.compare}
 }))
 await jest.unstable_mockModule('jsonwebtoken', () => ({
-  default: {sign: mocks.sign}
+  default: {sign: mocks.sign, verify: mocks.verify}
 }))
 await jest.unstable_mockModule('../../src/brokers/rabbitmq.js', () => ({
   PublishToQueue: mocks.publish

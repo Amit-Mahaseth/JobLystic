@@ -1,9 +1,25 @@
 import axios from 'axios';
 
 const API = axios.create({
-  baseURL: 'http://localhost:3002/api/report',
+  baseURL: import.meta.env.VITE_AI_API_URL || 'http://localhost:3002/api/report',
   withCredentials: true,
 })
+
+API.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const responseData = error.response?.data
+    if (typeof Blob !== 'undefined' && responseData instanceof Blob) {
+      const bodyText = await responseData.text()
+      try {
+        error.response.data = JSON.parse(bodyText)
+      } catch {
+        error.response.data = null
+      }
+    }
+    return Promise.reject(error)
+  },
+)
 
 /**
  * Sends candidate resume file and target job details to generate an interview report.
@@ -12,16 +28,35 @@ const API = axios.create({
  * @param {File} params.resume - PDF resume file object.
  * @param {string} params.jobDescription - Target job description text.
  * @param {string} params.SelfDescription - Candidate's self-description.
+ * @param {string} params.operationId - Client-generated processing operation UUID.
  * @returns {Promise<Object>} The generated interview report object.
  */
-export const GenerateInterviewReport = async ({ resume, jobDescription, SelfDescription }) => {
-  const formData = new FormData();
-  formData.append("resume", resume);
-  formData.append("jobDescription", jobDescription);
-  formData.append("SelfDescription", SelfDescription);
-  const response = await API.post("/interview-report", formData)
+
+export const GenerateInterviewReport = async ({
+  resume,
+  jobDescription,
+  SelfDescription,
+  operationId
+}) => {
+  const formData = new FormData()
+
+  formData.append("resume", resume)
+  formData.append("jobDescription", jobDescription)
+  formData.append("SelfDescription", SelfDescription)
+
+  const response = await API.post(
+    "/interview-report",
+    formData,
+    {
+      headers: {
+        'x-operation-id': operationId
+      }
+    }
+  )
+
   return response.data.InterviewReportGenerated
 }
+
 
 /**
  * Retrieves all saved interview reports for the currently authenticated user.
@@ -36,6 +71,11 @@ export const GetAllReports = async () => {
 export const GetAiLibrary = async () => {
   const response = await API.get("/ai-library")
   return response.data.AiLibrary
+}
+
+export const GetProjectAnalysisById = async (projectId) => {
+  const response = await API.get(`/projects/${projectId}`)
+  return response.data
 }
 
 /**
@@ -61,11 +101,14 @@ export const UpdateReportMetadata = async (reportId, metadata) => {
  * @param {string} CompanyName - Company the resume should be tailored for.
  * @returns {Promise<Blob>} Raw binary PDF blob data.
  */
-export const AiGeneratedResumePdf = async (reportId, CompanyName) => {
+export const AiGeneratedResumePdf = async (reportId, CompanyName, operationId) => {
   const response = await API.post(
     `/resume/pdf/${reportId}`,
     { CompanyName },
-    { responseType: 'blob' },
+    {
+      responseType: 'blob',
+      headers: { 'x-operation-id': operationId },
+    },
   )
   return response.data
 }
@@ -76,15 +119,35 @@ export const GetGeneratedResumePdf = async (reportId) => {
 }
 
 /**
- * Requests deep GitHub and live deployment project analysis for a specific report.
+ * Finds resume projects and matches them with available repository or deployment links.
  *
  * @param {string} reportId - MongoDB ObjectId string of the report.
- * @returns {Promise<Array<Object>>} Project analysis findings.
+ * @returns {Promise<Object>} The available project list and total count.
  * @throws {Error} If API call fails.
  */
-export const AnalyzeResumeProjects = async (reportId) => {
-  const response = await API.post(`/${reportId}/analyze-projects`)
-  return response.data.AnalyzedProject
+export const GetAvailableProjects = async (reportId, operationId) => {
+  const response = await API.get(`/${reportId}/available-projects`, {
+    headers: { 'x-operation-id': operationId },
+  })
+  return response.data
+}
+
+/**
+ * Analyzes one resume project from a selected source.
+ *
+ * @param {string} reportId - MongoDB ObjectId string of the report.
+ * @param {string} projectName - Project name found in the resume.
+ * @param {"github"|"deployed"} source - Evidence source to analyze.
+ * @returns {Promise<Object>} The analyzed project and cache status.
+ */
+export const AnalyzeResumeProjects = async (reportId, projectName, source, operationId) => {
+  const response = await API.post(`/${reportId}/analyze-projects`, {
+    projectName,
+    source,
+  }, {
+    headers: { 'x-operation-id': operationId },
+  })
+  return response.data
 }
 
 export const GetResumeProjectAnalysis = async (reportId) => {

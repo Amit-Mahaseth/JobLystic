@@ -1,6 +1,7 @@
 import '../styles/interview.report.scss'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import BrandLogo from '../../../components/BrandLogo.jsx'
 import WorkspaceNavigation from '../../../components/WorkspaceNavigation.jsx'
 import ToggleTheme from '../../../components/ToggleTheme/ToggleTheme.jsx'
 import { useTheme } from '../../../contexts/themeContext.js'
@@ -307,8 +308,7 @@ function InterviewReport() {
         )}
 
         <footer className="ir-footer">
-          <span className="ir-footer__mark"><Icon name="briefcase" size={15} /></span>
-          <span>Joblystics</span>
+          <BrandLogo className="ir-footer__logo" />
           <i />
           <p>Illustrative report for career preparation</p>
         </footer>

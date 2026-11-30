@@ -6,12 +6,7 @@ export default function createGeminiClient() {
     apiKey: config.GEMINI_API_KEY,
     httpOptions: {
       retryOptions: {
-        attempts: 3,
-        initialDelay: 1,
-        maxDelay: 8,
-        expBase: 2,
-        jitter: 1,
-        httpStatusCodes: [408, 429, 500, 502, 503, 504],
+        attempts: 1,
       },
       timeout: 120000,
     },

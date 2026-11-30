@@ -12,7 +12,7 @@
   border: 1px solid var(--ir-border);
   border-radius: 14px;
   background: var(--ir-surface);
-  box-shadow: 0 5px 18px rgb(32 58 44 / 5%);
+  box-shadow: var(--ui-shadow-card);
 }
 
 .ir-ai-resume-heading .ir-report-kicker {
@@ -42,10 +42,10 @@
   align-items: center;
   justify-content: center;
   padding: 0 20px;
-  border: 1px solid #17684f;
+  border: 1px solid var(--ui-action);
   border-radius: 999px;
   color: #fff;
-  background: linear-gradient(135deg, #26765b, #17684f);
+  background: linear-gradient(135deg, var(--ui-action), var(--ui-hover));
   font: inherit;
   font-size: 12px;
   font-weight: 650;
@@ -74,20 +74,20 @@
 }
 
 .ir-ai-resume-company input:focus-visible {
-  outline: 3px solid rgb(82 124 99 / 35%);
+  outline: 3px solid color-mix(in srgb, var(--ir-accent) 35%, transparent);
   outline-offset: 2px;
 }
 
 .ir-ai-resume-generate:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 6px 15px rgb(23 104 79 / 20%);
+  box-shadow: var(--ui-shadow-hover);
   filter: brightness(1.04);
 }
 
 .ir-ai-resume-generate:focus-visible,
 .ir-ai-resume-ready__actions a:focus-visible,
 .ir-ai-resume-ready__actions button:focus-visible {
-  outline: 3px solid rgb(82 124 99 / 35%);
+  outline: 3px solid color-mix(in srgb, var(--ir-accent) 35%, transparent);
   outline-offset: 3px;
 }
 
@@ -234,9 +234,9 @@
 
 .ir-ai-resume-ready__actions button,
 .ir-ai-resume-preview-dialog__actions a:last-of-type {
-  border-color: #17684f;
+  border-color: var(--ui-action);
   color: #fff;
-  background: linear-gradient(135deg, #26765b, #17684f);
+  background: linear-gradient(135deg, var(--ui-action), var(--ui-hover));
 }
 
 .ir-ai-resume-ready__actions a:hover,
@@ -256,18 +256,27 @@
 .ir-ai-resume-ready__actions button:focus-visible,
 .ir-ai-resume-preview-dialog__actions a:focus-visible,
 .ir-ai-resume-preview-dialog__actions button:focus-visible {
-  outline: 3px solid rgb(82 124 99 / 35%);
+  outline: 3px solid color-mix(in srgb, var(--ir-accent) 35%, transparent);
   outline-offset: 3px;
 }
 
 .ir-ai-resume-preview-backdrop {
+  --ir-page: var(--ui-canvas);
+  --ir-surface: var(--ui-surface);
+  --ir-surface-muted: var(--ui-surface-soft);
+  --ir-border: var(--ui-line);
+  --ir-text: var(--ui-ink);
+  --ir-muted: var(--ui-muted);
+  --ir-accent: var(--ui-accent);
+  --ir-accent-strong: var(--ui-accent-strong);
+
   position: fixed;
   z-index: 100;
   inset: 0;
   display: grid;
   place-items: center;
   padding: clamp(10px, 3vw, 32px);
-  background: rgb(7 13 10 / 78%);
+  background: rgb(16 14 32 / 78%);
   backdrop-filter: blur(7px);
 }
 
@@ -278,10 +287,10 @@
   min-height: 0;
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
-  border: 1px solid #d5e0d8;
+  border: 1px solid var(--ir-border);
   border-radius: 16px;
-  color: #203a2c;
-  background: #f3f6f3;
+  color: var(--ir-text);
+  background: var(--ir-surface);
   box-shadow: 0 28px 90px rgb(0 0 0 / 45%);
 }
 
@@ -292,8 +301,8 @@
   justify-content: space-between;
   gap: 20px;
   padding: 16px 20px;
-  border-bottom: 1px solid #d5e0d8;
-  background: #fff;
+  border-bottom: 1px solid var(--ir-border);
+  background: var(--ir-surface);
 }
 
 .ir-ai-resume-preview-dialog__header > div:first-child {
@@ -303,7 +312,7 @@
 .ir-ai-resume-preview-dialog__header h2 {
   overflow: hidden;
   margin: 4px 0 0;
-  color: #203a2c;
+  color: var(--ir-text);
   font-size: 16px;
   font-weight: 700;
   text-overflow: ellipsis;
@@ -312,7 +321,7 @@
 
 .ir-ai-resume-preview-dialog__header p {
   margin: 4px 0 0;
-  color: #527c63;
+  color: var(--ir-muted);
   font-size: 11px;
 }
 
@@ -322,10 +331,10 @@
   height: 38px;
   flex: 0 0 auto;
   place-items: center;
-  border: 1px solid #d5e0d8;
+  border: 1px solid var(--ir-border);
   border-radius: 9px;
-  color: #203a2c;
-  background: #f3f6f3;
+  color: var(--ir-text);
+  background: var(--ir-surface-muted);
   font-size: 23px;
   line-height: 1;
   cursor: pointer;
@@ -336,8 +345,8 @@
   overflow: hidden;
   padding: clamp(10px, 2vw, 24px);
   background:
-    radial-gradient(ellipse at top, rgb(255 255 255 / 90%), transparent 62%),
-    #e8eee9;
+    radial-gradient(ellipse at top, var(--ir-surface), transparent 62%),
+    var(--ir-page);
 }
 
 .ir-ai-resume-preview iframe {
@@ -348,38 +357,7 @@
   border: 0;
   border-radius: 5px;
   background: #fff;
-  box-shadow: 0 12px 32px rgb(28 47 36 / 16%);
-}
-
-.ir-ai-resume-preview-backdrop[data-theme="dark"] .ir-ai-resume-preview-dialog {
-  border-color: #31483b;
-  color: #e6eee8;
-  background: #101914;
-}
-
-.ir-ai-resume-preview-backdrop[data-theme="dark"] .ir-ai-resume-preview-dialog__header {
-  border-color: #31483b;
-  background: #17231c;
-}
-
-.ir-ai-resume-preview-backdrop[data-theme="dark"] .ir-ai-resume-preview-dialog__header h2,
-.ir-ai-resume-preview-backdrop[data-theme="dark"] .ir-ai-resume-preview-dialog__actions button {
-  color: #e6eee8;
-}
-
-.ir-ai-resume-preview-backdrop[data-theme="dark"] .ir-ai-resume-preview-dialog__header p {
-  color: #a8b8ad;
-}
-
-.ir-ai-resume-preview-backdrop[data-theme="dark"] .ir-ai-resume-preview-dialog__actions button {
-  border-color: #31483b;
-  background: #22362a;
-}
-
-.ir-ai-resume-preview-backdrop[data-theme="dark"] .ir-ai-resume-preview {
-  background:
-    radial-gradient(ellipse at top, rgb(69 92 76 / 30%), transparent 62%),
-    #0b110d;
+  box-shadow: var(--ui-shadow-card);
 }
 
 .ir-page[data-theme="dark"] .ir-ai-resume-heading,
@@ -390,8 +368,8 @@
 }
 
 .ir-page[data-theme="dark"] .ir-ai-resume-generate {
-  border-color: #5b8a72;
-  background: linear-gradient(135deg, #234c3a, #17684f);
+  border-color: var(--ui-hover);
+  background: linear-gradient(135deg, var(--ui-action), var(--ui-hover));
 }
 
 .ir-page[data-theme="dark"] .ir-ai-resume-error {

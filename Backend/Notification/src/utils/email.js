@@ -12,11 +12,9 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-transporter.verify((error, success) => {
+transporter.verify((error) => {
   if (error) {
     console.error('Error connecting to email server:', error);
-  } else {
-    console.log('Email server is ready to send messages');
   }
 });
 
@@ -31,16 +29,13 @@ transporter.verify((error, success) => {
  */
 const sendEmail = async (to, subject, text, html) => {
   try {
-    const info = await transporter.sendMail({
-      from: `"Spotify" <${config.EMAIL_USER}>`,
+    await transporter.sendMail({
+      from: `"JobLystic" <${config.EMAIL_USER}>`,
       to,
       subject,
       text,
       html,
     });
-
-    console.log('Message sent: %s', info.messageId);
-    console.log('Preview URL: %s', nodemailer.getTestMessageUrl(info));
   } catch (error) {
     console.error('Error sending email:', error);
     throw error;

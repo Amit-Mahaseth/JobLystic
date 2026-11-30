@@ -1,4 +1,5 @@
 import createGeminiClient from "../GeminiClient.js"
+import { generateGeminiContent } from "../GeminiRequest.js";
 import config from "../../config/config.js"
 import { Octokit } from "@octokit/rest";
 import { Firecrawl } from "firecrawl";
@@ -23,7 +24,7 @@ const firecrawl = new Firecrawl({
 
 const MAX_FILES = 25;
 const MAX_FILE_SIZE = 30_000;
-const MAX_TOTAL_CHARS = 100_000;
+const MAX_TOTAL_CHARS = 30_000;
 
 
 
@@ -114,14 +115,14 @@ Rules:
 Resume:
 ${resumeText}
 `;
-    const response = await ai.models.generateContent({
+    const response = await generateGeminiContent(ai, {
       model: "gemini-3.5-flash-lite",
       contents: prompt,
       config: {
         responseMimeType: "application/json",
         responseSchema: ResumeProjectsJSONSchema,
       },
-    });
+    }, "resume_analysis");
 
     if (!response.text) {
       throw new Error("Gemini returned an empty project names response");
@@ -135,7 +136,14 @@ ${resumeText}
     }
 
     const result = ResumeProjectsSchema.parse(parsed);
-    return result.projects.map((project) => project.name);
+   return [
+  ...new Map(
+    result.projects.map((project) => [
+      normalizeProjectName(project.name),
+      project.name.trim(),
+    ])
+  ).values(),
+];
   } 
 
 
@@ -143,10 +151,34 @@ function normalizeProjectName(name) {
   return name
     .toLowerCase()
     .trim()
-    .replace(/[^a-z0-9]/g, "")
-    .replace(/s$/, "");
+    .replace(/[^a-z0-9]/g, "");
 }
 
+
+function calculateSimilarity(a, b) {
+  const matrix = Array.from(
+    { length: a.length + 1 },
+    () => Array(b.length + 1).fill(0)
+  );
+
+  for (let i = 0; i <= a.length; i++) matrix[i][0] = i;
+  for (let j = 0; j <= b.length; j++) matrix[0][j] = j;
+
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+
+      matrix[i][j] = Math.min(
+        matrix[i - 1][j] + 1,
+        matrix[i][j - 1] + 1,
+        matrix[i - 1][j - 1] + cost
+      );
+    }
+  }
+
+  const distance = matrix[a.length][b.length];
+  return 1 - distance / Math.max(a.length, b.length, 1);
+}
 
 export function matchResumeProjectsWithRepositories(
   projectNames,
@@ -155,19 +187,62 @@ export function matchResumeProjectsWithRepositories(
   return projectNames.map((projectName) => {
     const normalizedProject = normalizeProjectName(projectName);
 
-    const matchedRepository = repositories.find((repo) => {
-      const normalizedRepo = normalizeProjectName(repo.name);
-        return normalizedProject === normalizedRepo;
-    });
-        return {
+  
+    const exactMatches = repositories.filter(
+      (repo) =>
+        normalizeProjectName(repo.name) === normalizedProject
+    );
+
+    if (exactMatches.length === 1) {
+      return {
+        name: projectName,
+        githubUrl: exactMatches[0].githubUrl,
+        deployedUrl: exactMatches[0].deployedUrl || null,
+      };
+    }
+
+    if (exactMatches.length > 1) {
+      return {
+        name: projectName,
+        githubUrl: null,
+        deployedUrl: null,
+      };
+    }
+
+    const fuzzyMatches = repositories
+      .map((repo) => ({
+        repo,
+        similarity: calculateSimilarity(
+          normalizedProject,
+          normalizeProjectName(repo.name)
+        ),
+      }))
+      .filter((item) => item.similarity >= 0.85)
+      .sort((a, b) => b.similarity - a.similarity);
+
+    const bestMatch = fuzzyMatches[0];
+    const secondBestMatch = fuzzyMatches[1];
+
+   
+    if (
+      !bestMatch ||
+      (secondBestMatch &&
+        bestMatch.similarity - secondBestMatch.similarity < 0.05)
+    ) {
+      return {
+        name: projectName,
+        githubUrl: null,
+        deployedUrl: null,
+      };
+    }
+
+    return {
       name: projectName,
-      githubUrl: matchedRepository?.githubUrl || null,
-      deployedUrl: matchedRepository?.deployedUrl || null,
+      githubUrl: bestMatch.repo.githubUrl,
+      deployedUrl: bestMatch.repo.deployedUrl || null,
     };
-      });
-
+  });
 }
-
 
 export async function matchDeployedLinksWithProjects(
   projectNames,
@@ -201,14 +276,14 @@ Rules:
 - Return an empty links array when no reliable match exists.
 `;
 
-  const response = await ai.models.generateContent({
+  const response = await generateGeminiContent(ai, {
     model: "gemini-3.5-flash-lite",
     contents: prompt,
     config: {
       responseMimeType: "application/json",
       responseSchema: DeployedProjectLinksJSONSchema,
     },
-  });
+  }, "project_analysis");
 
   if (!response.text) {
     throw new Error("Gemini returned an empty deployed links response");
@@ -780,14 +855,14 @@ FINAL VALIDATION:
 `;
 
 
-  const response = await ai.models.generateContent({
+  const response = await generateGeminiContent(ai, {
     model: "gemini-3.5-flash-lite",
     contents: prompt,
     config: {
       responseMimeType: "application/json",
       responseSchema: ProjectAnalysisJSONSchema,
     },
-  })
+  }, "project_analysis")
 
   if (!response.text) {
     throw new Error("Gemini returned an empty analysis response");
@@ -812,16 +887,16 @@ export async function analyzeSingleProject(
   resumeText,
   extractedLinks = [],
   projectName,
-  source
+  source,
+  cachedAvailableProjects
 ) {
   if (!projectName || !["github", "deployed"].includes(source)) {
     throw new Error("Project name and valid source are required");
   }
 
-  const availableProjects = await getAvailableProjects(
-    resumeText,
-    extractedLinks
-  );
+  const availableProjects = Array.isArray(cachedAvailableProjects)
+    ? cachedAvailableProjects
+    : await getAvailableProjects(resumeText, extractedLinks);
 
   const selectedProject = availableProjects.find(
     (project) =>
@@ -887,9 +962,6 @@ return {
       }
     : {
         Deployed: analysis.Deployed,
-        ...(analysis.lighthouseAudit && {
-          lighthouseAudit: analysis.lighthouseAudit,
-        }),
       }),
   errors: result.errors,
 };

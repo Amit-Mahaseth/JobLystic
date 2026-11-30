@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTheme } from '../../../contexts/themeContext.js'
 import WorkspaceNavigation from '../../../components/WorkspaceNavigation.jsx'
 import ToggleTheme from '../../../components/ToggleTheme/ToggleTheme.jsx'
@@ -7,6 +7,7 @@ import { UseAiReport } from '../hook/UseAiReport.js'
 import '../styles/interview.report.scss'
 import '../styles/all-reports.scss'
 import '../../../styles/visual-system.scss'
+import DataPagination from '../../../components/DataPagination.jsx'
 
 /**
  * Formats an ISO date string into a user-friendly date format.
@@ -33,7 +34,54 @@ export default function AllReports() {
   const { reports, loading, HandleGetAllReports } = UseAiReport()
   const [hasLoaded, setHasLoaded] = useState(false)
   const [error, setError] = useState('')
-  const reportItems = reports || []
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [search, setSearch] = useState(searchParams.get('q') || '')
+  const [debouncedSearch, setDebouncedSearch] = useState(search)
+  const [sort, setSort] = useState(searchParams.get('sort') || 'newest')
+  const [page, setPage] = useState(Math.max(1, Number(searchParams.get('page')) || 1))
+  const [pageSize, setPageSize] = useState(Number(searchParams.get('size')) || 10)
+  const reportItems = useMemo(() => reports || [], [reports])
+  const searching = search !== debouncedSearch
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search)
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [search, debouncedSearch])
+
+  useEffect(() => {
+    const next = new URLSearchParams()
+    if (search) next.set('q', search)
+    if (sort !== 'newest') next.set('sort', sort)
+    if (page > 1) next.set('page', String(page))
+    if (pageSize !== 10) next.set('size', String(pageSize))
+    setSearchParams(next, { replace: true })
+  }, [search, sort, page, pageSize, setSearchParams])
+
+  const filteredReports = useMemo(() => {
+    const query = debouncedSearch.trim().toLowerCase()
+    const matches = query
+      ? reportItems.filter((report) => [
+          report.reportTitle,
+          report.targetRole,
+          report.resumeTitle,
+          report.jobDescription,
+          String(report._id || ''),
+        ].some((value) => String(value || '').toLowerCase().includes(query)))
+      : [...reportItems]
+
+    return matches.sort((a, b) => {
+      if (sort === 'title') return String(a.reportTitle || a.targetRole || '').localeCompare(String(b.reportTitle || b.targetRole || ''))
+      if (sort === 'score') return Number(b.readiness?.OverallScore || -1) - Number(a.readiness?.OverallScore || -1)
+      if (sort === 'oldest') return new Date(a.createdAt || 0) - new Date(b.createdAt || 0)
+      return new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+    })
+  }, [reportItems, debouncedSearch, sort])
+
+  const totalPages = Math.max(1, Math.ceil(filteredReports.length / pageSize))
+  const effectivePage = Math.min(page, totalPages)
+  const visibleReports = filteredReports.slice((effectivePage - 1) * pageSize, effectivePage * pageSize)
 
   useEffect(() => {
     let active = true
@@ -52,6 +100,14 @@ export default function AllReports() {
     }
   }, [HandleGetAllReports])
 
+  const retryLoad = async () => {
+    setError('')
+    setHasLoaded(false)
+    const result = await HandleGetAllReports()
+    setError(result?.success ? '' : result?.message || 'Unable to load reports.')
+    setHasLoaded(true)
+  }
+
   return (
     <main className="ir-page ir-all-reports-page" data-theme={theme}>
       <WorkspaceNavigation active="reports" />
@@ -62,7 +118,7 @@ export default function AllReports() {
           <strong>All reports</strong>
         </div>
         <div className="ir-topbar-actions">
-          <Link className="ir-home-link" to="/#new-assessment">New assessment <span aria-hidden="true">→</span></Link>
+          <Link className="ir-home-link" to="/dashboard#new-assessment">New assessment <span aria-hidden="true">→</span></Link>
           <ToggleTheme />
         </div>
       </header>
@@ -91,20 +147,63 @@ export default function AllReports() {
           </span>
         </section>
 
-        {error && <p className="ir-empty-state" role="alert">{error}</p>}
+        {error && (
+          <section className="ir-empty-state ir-empty-state--error" role="alert">
+            <h2>Reports could not be loaded</h2>
+            <p>{error}</p>
+            <button type="button" onClick={retryLoad}>Try again</button>
+          </section>
+        )}
         {(loading || !hasLoaded) && <p className="ir-empty-state" role="status">Loading reports...</p>}
 
         {hasLoaded && !loading && !error && reportItems.length === 0 && (
           <section className="ir-empty-state">
             <h2>No reports yet</h2>
             <p>Generate an interview report and it will appear here.</p>
-            <Link className="ir-text-link" to="/">Create a report <span aria-hidden="true">→</span></Link>
+            <Link className="ir-text-link" to="/dashboard#new-assessment">Create a report <span aria-hidden="true">→</span></Link>
           </section>
         )}
 
         {!error && reportItems.length > 0 && (
+          <>
+          <div className="data-toolbar" role="search">
+            <label className="data-toolbar__search">
+              <span>Search reports</span>
+              <div>
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value)
+                    setPage(1)
+                  }}
+                  placeholder="Title, role, resume, or ID"
+                />
+                {search && (
+                  <button type="button" onClick={() => { setSearch(''); setPage(1) }} aria-label="Clear report search">Clear</button>
+                )}
+              </div>
+            </label>
+            <label>
+              <span>Sort</span>
+              <select value={sort} onChange={(event) => { setSort(event.target.value); setPage(1) }}>
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="title">Title A-Z</option>
+                <option value="score">Highest score</option>
+              </select>
+            </label>
+          </div>
+          {searching && <p className="data-toolbar__status" role="status">Searching reports...</p>}
+          {filteredReports.length === 0 ? (
+            <section className="ir-empty-state">
+              <h2>No matching reports</h2>
+              <p>Try another search or clear the current query.</p>
+              <button type="button" onClick={() => { setSearch(''); setPage(1) }}>Clear search</button>
+            </section>
+          ) : (
           <div className="ir-all-reports-list" aria-label="Saved interview reports">
-            {reportItems.map((report) => {
+            {visibleReports.map((report) => {
               const score = report.readiness?.OverallScore
               const validScore = typeof score === 'number' && Number.isFinite(score)
               const reportId = String(report._id || '')
@@ -159,6 +258,18 @@ export default function AllReports() {
               )
             })}
           </div>
+          )}
+          {filteredReports.length > 0 && (
+            <DataPagination
+              page={effectivePage}
+              pageSize={pageSize}
+              totalItems={filteredReports.length}
+              label="reports"
+              onPageChange={setPage}
+              onPageSizeChange={(size) => { setPageSize(size); setPage(1) }}
+            />
+          )}
+          </>
         )}
       </div>
     </main>

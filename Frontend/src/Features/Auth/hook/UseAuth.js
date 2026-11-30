@@ -1,6 +1,6 @@
 import { useContext } from "react";
 import { AuthContext } from '../Auth.Context.js'
-import { Register, Login, Logout } from '../services/auth.api.js'
+import { Register, Login, Logout, UpdateProfile } from '../services/auth.api.js'
 
 /**
  * Extracts error message from API response or falls back to default.
@@ -83,5 +83,26 @@ export const UseAuth = () => {
     }
   }
 
-  return { user, loading, HandleLogin, HandleRegister, HandleLogout }
+  const HandleUpdateProfile = async (profile) => {
+    try {
+      const data = await UpdateProfile(profile)
+      setuser(data.user)
+      return { success: true, message: data.msg || 'Profile updated successfully' }
+    } catch (err) {
+      console.error('profile update failed:', err)
+      return {
+        success: false,
+        message: getErrorMessage(err, 'Profile update failed'),
+      }
+    }
+  }
+
+  return {
+    user,
+    loading,
+    HandleLogin,
+    HandleRegister,
+    HandleLogout,
+    HandleUpdateProfile,
+  }
 }

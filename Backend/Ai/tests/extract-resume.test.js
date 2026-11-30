@@ -44,8 +44,14 @@ mock.module("pdf-parse", {
   },
 })
 
+mock.module("../src/services/Report/OptimizeResume.Service.js", {
+  exports: {
+    default: async (text) => text,
+  },
+})
+
 const { default: ExtractResume } = await import(
-  "../src/services/Report/ExtractResume.Services.js"
+  "../src/services/Report/ExtractResume.Service.js"
 )
 
 test("resume extraction uses one Uint8Array-backed parser for text and links", async () => {

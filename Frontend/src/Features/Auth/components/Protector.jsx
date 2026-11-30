@@ -1,5 +1,6 @@
 import { Navigate } from "react-router-dom";
 import { UseAuth } from "../hook/UseAuth";
+import BrandLogo from '../../../components/BrandLogo.jsx'
 
 /**
  * Route protector component that checks authentication state.
@@ -13,7 +14,13 @@ const Protector = ({ children }) => {
   const { loading, user } = UseAuth()
 
   if (loading) {
-    return <div>Loading...</div>
+    return (
+      <main className="protector-loading" role="status" aria-live="polite">
+        <BrandLogo className="protector-loading__logo" alt="Joblystics" />
+        <span className="global-processing__spinner" aria-hidden="true" />
+        <p>Checking your account...</p>
+      </main>
+    )
   }
   if (!user) {
     return <Navigate to="/login" replace />

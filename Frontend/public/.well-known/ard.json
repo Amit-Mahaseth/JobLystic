@@ -1,0 +1,25 @@
+{
+  "specVersion": "1.0",
+  "entries": [
+    {
+      "@context": "https://agenticresourcediscovery.org/context/v1",
+      "identifier": "urn:air:github.com:amit-mahaseth:joblystics-ai-guide",
+      "displayName": "Joblystics AI Discovery Guide",
+      "type": "text/markdown; profile=\"urn:air:agent-skills\"",
+      "url": "https://github.com/Amit-Mahaseth/JobLystic/blob/main/llms.txt",
+      "representativeQueries": [
+        "what can Joblystics analyze",
+        "how does Joblystics evaluate a resume",
+        "how does Joblystics analyze a project",
+        "where can I find Joblystics public pages"
+      ],
+      "capabilities": [
+        "ResumeAnalysisGuidance",
+        "ProjectAnalysisGuidance",
+        "CareerReportGuidance",
+        "AIResumeGuidance"
+      ],
+      "description": "Public discovery guide for the Joblystics career-intelligence platform, including public pages and the boundaries of authenticated features."
+    }
+  ]
+}

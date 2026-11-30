@@ -1,4 +1,5 @@
 import createGeminiClient from "../GeminiClient.js"
+import { generateGeminiContent } from "../GeminiRequest.js";
 import { responseJsonSchema } from "./AnalyzeReport.schema.js";
 
 const ai = createGeminiClient()
@@ -26,7 +27,7 @@ Resume:
 ${resume}
 
 Self Description:
-${SelfDescription}
+${SelfDescription?.trim() || "Not provided"}
 
 Job Description:
 ${jobDescription}
@@ -38,27 +39,26 @@ REPORT METADATA
 - Generate resumeTitle from details explicitly present in the resume. Do not invent a person's name or qualifications; use a concise professional label if no name is clear.
 
 
-GENERAL ANALYSIS INSTRUCTIONS
+ANALYSIS RULES
 
-1. Analyze the candidate's skills, experience, projects, education, and
-   achievements using the provided information.
-
-2. Compare the candidate's demonstrated skills and experience with the
-   requirements of the job description.
-
-3. Generate relevant technical and behavioral interview questions,
-   skill gaps, preparation ideas, a learning roadmap, overall readiness,
-   and company-type-specific readiness assessments.
-
-4. Keep every assessment realistic, specific, actionable, and supported
-   by available evidence.
-
-5. Never invent qualifications, experience, achievements, project features,
-   technologies, repository contents, or performance results.
-
-6. Clearly distinguish confirmed facts from reasonable inferences.
-   When evidence is insufficient, explain the limitation instead of guessing.
-
+- Use only the resume, self-description, and job description as evidence.
+- Treat the resume and self-description as evidence of the candidate;
+  the job description defines role requirements, not candidate experience.
+- Never invent projects, features, architecture, implementation or debugging
+  details, decisions, achievements, qualifications, or metrics.
+- A listed technology confirms mention or exposure only, not proficiency.
+- Distinguish explicit evidence from reasonable inference; label inferences
+  and state when evidence is insufficient.
+- Base skill gaps and readiness scores on demonstrated evidence and role
+  requirements. Lower confidence and assessment coverage when evidence is
+  limited; do not use unsupported precision.
+- Generate relevant technical and behavioral questions, preparation ideas,
+  a learning roadmap, and company-type readiness using the supplied schema.
+- Answers must be realistic for the candidate to explain. Do not put
+  hypothetical implementation details in the candidate's voice. When
+  specifics are missing, label the answer "Suggested preparation example:"
+  and describe it as an example to learn, not past experience.
+- Keep technical explanations accurate, concise, and actionable.
 
 OUTPUT REQUIREMENTS
 
@@ -74,14 +74,14 @@ OUTPUT REQUIREMENTS
    skill gaps, explanations, and recommendations aligned with the evidence.
 `;
 
-  const response = await ai.models.generateContent({
+  const response = await generateGeminiContent(ai, {
     model: "gemini-3.5-flash-lite",
     contents: prompt,
     config: {
       responseMimeType: "application/json",
       responseSchema: responseJsonSchema
     }
-  })
+  }, "interview_report")
 
   return JSON.parse(response.text)
 }

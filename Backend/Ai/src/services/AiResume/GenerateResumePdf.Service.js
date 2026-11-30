@@ -1,4 +1,6 @@
 import createGeminiClient from "../GeminiClient.js"
+import { generateGeminiContent } from "../GeminiRequest.js";
+import { measureResumeGenerationStage } from "../ResumeGenerationTiming.js";
 import * as z from "zod";
 import Puppeteer from 'puppeteer'
 import { resumeHtmlSchema } from "./AiResume.schema.js";
@@ -15,30 +17,60 @@ const ai = createGeminiClient()
  * @throws {Error} If Puppeteer fails during page rendering or PDF print.
  */
 async function GeneratePdf({ resumeHtml }) {
-  const browser = await Puppeteer.launch()
+  let browser;
   try {
-    const page = await browser.newPage()
-    await page.setContent(resumeHtml, {
-      waitUntil: 'networkidle0'
-    })
-    await page.emulateMediaType('print');
-    const pdfBuffer = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-      margin: {
-        top: '20px',
-        bottom: '20px',
-        left: '20px',
-        right: '20px'
-      }
-    })
-    return pdfBuffer
-  } catch (err) {
-    console.error("Error generating PDF:", err)
-    throw err
+    browser = await measureResumeGenerationStage(
+      "pdf_browser_launch",
+      () => Puppeteer.launch()
+    );
+    const page = await measureResumeGenerationStage(
+      "pdf_new_page",
+      () => browser.newPage()
+    );
+
+    await measureResumeGenerationStage(
+      "pdf_content_load",
+      () => page.setContent(resumeHtml, {
+        waitUntil: "domcontentloaded",
+        timeout: 120_000,
+      })
+    );
+    await measureResumeGenerationStage(
+      "pdf_print_media_setup",
+      () => page.emulateMediaType("print")
+    );
+    return await measureResumeGenerationStage("pdf_render", () =>
+      page.pdf({
+        format: "A4",
+        printBackground: true,
+        margin: {
+          top: "20px",
+          bottom: "20px",
+          left: "20px",
+          right: "20px",
+        },
+      })
+    );
+  } catch (cause) {
+    const error = new Error("Resume PDF generation failed.");
+    error.name = "ResumePdfGenerationError";
+    error.code = "RESUME_PDF_GENERATION_FAILED";
+    error.cause = cause;
+    throw error;
   } finally {
     if (browser) {
-      await browser.close()
+      try {
+        await measureResumeGenerationStage(
+          "pdf_browser_close",
+          () => browser.close()
+        );
+      } catch (cause) {
+        const error = new Error("Resume PDF generation failed.");
+        error.name = "ResumePdfGenerationError";
+        error.code = "RESUME_PDF_GENERATION_FAILED";
+        error.cause = cause;
+        throw error;
+      }
     }
   }
 }
@@ -79,7 +111,7 @@ ORIGINAL RESUME TEXT:
 ${resume}
 
 EXTRACTED RESUME LINKS:
-${JSON.stringify(extractedLinks || [], null, 2)}
+${JSON.stringify(extractedLinks || [])}
 
 SELF DESCRIPTION:
 ${SelfDescription || "Not provided"}
@@ -92,7 +124,7 @@ ${jobDescription || "Not provided"}
 
 COMPANY RESEARCH:
 ${companyResearch
-  ? JSON.stringify(companyResearch, null, 2)
+  ? JSON.stringify(companyResearch)
   : "Not available"}
 
 ==================================================
@@ -125,6 +157,9 @@ Use SELF DESCRIPTION for additional relevant information.
 Use EXTRACTED RESUME LINKS to preserve valid professional URLs.
 
 Never assume missing information.
+Use the resume and self-description as the only sources for claims about
+the candidate. Company research is context about the employer, never proof
+of candidate experience.
 
 ==================================================
 2. JOB DESCRIPTION ANALYSIS
@@ -197,6 +232,10 @@ RULES:
 - Never add technologies just to increase ATS matching.
 - Use exact technology names where appropriate.
 - Avoid keyword stuffing and unnatural repetition.
+- Reorder and rephrase for relevance without deleting meaningful projects,
+  responsibilities, education, dates, qualifications, or achievements.
+- Do not exaggerate experience or proficiency; concise does not mean omitting
+  factual details needed to understand the candidate's work.
 
 Place relevant supported keywords naturally in:
 
@@ -639,17 +678,23 @@ job-specific, ATS-friendly resume in complete HTML.
 `;
 
 
-  const response = await ai.models.generateContent({
-    model: "gemini-3.5-flash-lite",
-    contents: prompt,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: resumeHtmlJsonSchema
-    }
-  })
+  const response = await measureResumeGenerationStage(
+    "resume_gemini",
+    () => generateGeminiContent(ai, {
+      model: "gemini-3.5-flash-lite",
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: resumeHtmlJsonSchema
+      }
+    }, "resume_generation")
+  );
 
   const resumeHtmlJson = JSON.parse(response.text)
-  return await GeneratePdf({ resumeHtml: resumeHtmlJson.html })
+  return measureResumeGenerationStage(
+    "pdf_generation",
+    () => GeneratePdf({ resumeHtml: resumeHtmlJson.html })
+  );
 }
 
 export { generateResumePdf }
