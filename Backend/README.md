@@ -330,3 +330,25 @@ cd Backend/Notification
 npm install
 npm run dev
 ```
+
+## Docker
+
+Build each backend service from its own directory context:
+
+```bash
+docker build -t joblystic-auth ./Backend/Auth
+docker build -t joblystic-ai ./Backend/Ai
+docker build -t joblystic-notification ./Backend/Notification
+```
+
+Run a service with its local environment file, for example:
+
+```bash
+docker run --rm --env-file Backend/Auth/.env -e PORT=3000 -p 3000:3000 joblystic-auth
+```
+
+Repeat with `Backend/Ai/.env` and port `3002`, or `Backend/Notification/.env`
+and port `3001`. Environment files are excluded from image builds and must be
+provided at runtime. Inside a container, `localhost` refers to that container;
+set `RABBITMQ_URI` to the broker's reachable container hostname or hosted URI.
+The AI image includes the system libraries required by Puppeteer.
