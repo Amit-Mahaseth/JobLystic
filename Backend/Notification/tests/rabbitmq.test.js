@@ -3,14 +3,19 @@ import { mock, test } from "node:test"
 
 let consumer
 let acknowledged = 0
+let rejected = 0
 
 const channel = {
+  on: () => {},
   assertQueue: async () => {},
   consume: (_queue, callback) => {
     consumer = callback
   },
   ack: () => {
     acknowledged += 1
+  },
+  nack: () => {
+    rejected += 1
   },
 }
 
@@ -20,9 +25,10 @@ mock.module("../src/config/config.js", {
 mock.module("amqplib", {
   exports: {
     default: {
-    connect: async () => ({
-      createChannel: async () => channel,
-    }),
+      connect: async () => ({
+        on: () => {},
+        createChannel: async () => channel,
+      }),
     },
   },
 })
@@ -47,6 +53,7 @@ test("RabbitMQ leaves failed messages unacknowledged for recovery", async () => 
     })
     await consumer({ content: Buffer.from('{"value":2}') })
     assert.equal(acknowledged, 1)
+    assert.equal(rejected, 1)
   } finally {
     console.error = originalError
     mock.restoreAll()
