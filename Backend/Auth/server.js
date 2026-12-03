@@ -11,10 +11,16 @@ import { ConnectToRabbitMQ } from './src/brokers/rabbitmq.js'
 
 try {
   await ConnectToDB()
-  await ConnectToRabbitMQ()
-
-  app.listen(process.env.PORT || 3000)
 } catch (error) {
   console.error('MongoDB connection failed:', error.message)
   process.exit(1)
 }
+
+try {
+  await ConnectToRabbitMQ()
+} catch (error) {
+  console.error('RabbitMQ connection failed:', error.message)
+  process.exit(1)
+}
+
+app.listen(process.env.PORT || 3000)

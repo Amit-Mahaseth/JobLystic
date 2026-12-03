@@ -1,0 +1,24 @@
+services:
+  auth:
+    build: ./Backend/Auth
+    ports:
+      - "3000:3000"
+    env_file:
+      - ./Backend/Auth/.env
+    restart: unless-stopped
+
+  ai:
+    build: ./Backend/Ai
+    ports:
+      - "3002:3002"
+    env_file:
+      - ./Backend/Ai/.env
+    restart: unless-stopped
+
+  notification:
+    build: ./Backend/Notification
+    ports:
+      - "3001:3001"
+    env_file:
+      - ./Backend/Notification/.env
+    restart: unless-stopped
