@@ -147,12 +147,13 @@ Deep modular insights segmented across tabs and sub-routes:
 ## Backend Service Integration
 
 The frontend connects directly to two backend microservices with credentials enabled:
-- **Auth Service**: `http://localhost:3000` (`/api/auth/*`)
+- **Auth Service**: `http://localhost:3000` in development and
+  `https://genai-auth-t6ty.onrender.com` in production (`/api/auth/*`)
 - **AI Report Service**: `http://localhost:3002` (`/api/report/*`)
 
 Authentication relies on cross-origin HTTP-only cookies (`token`).
-Set `VITE_AUTH_API_URL` in the frontend environment when the Auth service is
-not available at `http://localhost:3000`.
+Set `VITE_AUTH_API_URL` in the frontend environment to override the Auth
+service URL. The deployed Auth service URL is the production default.
 Set `VITE_AI_API_URL` to the deployed AI REST base (for example,
 `https://api.example.com/api/report`) and `VITE_AI_SOCKET_URL` to the deployed
 AI socket origin (for example, `https://api.example.com`) before building.
