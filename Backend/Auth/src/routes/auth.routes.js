@@ -48,6 +48,8 @@ router.get('/google/callback', passport.authenticate('google', { session: false 
  */
 router.get('/getme', AuthMiddleware.AuthMiddleware, AuthController.GetMe)
 
+router.get('/ai-session', AuthMiddleware.AiAccessMiddleware, AuthController.GetAiSession)
+
 /**
  * @route POST /api/auth/update
  * @desc Update user profile details

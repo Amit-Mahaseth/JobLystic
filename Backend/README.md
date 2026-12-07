@@ -127,14 +127,16 @@ GOOGLE_REFRESH_TOKEN=your_oauth_refresh_token
 - `POST /api/auth/logout` *(Protected)*
   - **Action**: Clears `token` cookie.
 - `GET /api/auth/getme` *(Protected)*
-  - **Action**: Returns authenticated user profile (`id`, `email`, `Fullname`, `profileImage`).
+  - **Action**: Returns the authenticated profile and a one-day AI-scoped access token.
+- `GET /api/auth/ai-session` *(AI bearer token)*
+  - **Action**: Restores the frontend profile from the OAuth/access-token handoff.
 - `POST /api/auth/update` *(Protected)*
   - **Body**: Optional `Fullname`, `password`, and/or `profileImage` fields.
   - **Action**: Updates the authenticated user's profile and returns safe profile data.
 
 #### Google OAuth 2.0
 - `GET /api/auth/google` — Initiates Google sign-in consent screen.
-- `GET /api/auth/google/callback` — Google OAuth redirect handler; issues a JWT cookie and redirects to `FRONTEND_URL` (defaults to `http://localhost:5173/`).
+- `GET /api/auth/google/callback` — Google OAuth redirect handler; issues an HTTP-only cookie and redirects to `FRONTEND_URL` with a one-day AI token in the URL fragment.
 
 #### Password Recovery Flow
 - `POST /api/auth/forgot-password` — Sends 6-digit OTP to user's registered email.
@@ -147,6 +149,11 @@ uses `VITE_AUTH_API_URL` to select the Auth service URL; it defaults to
 Set `PORT` when the hosting provider supplies one automatically.
 Set `COOKIE_SECURE=true` and `COOKIE_SAME_SITE=none` only when Auth and Frontend
 use separate cross-site HTTPS origins; otherwise retain the defaults.
+The AI and Auth services must use the same `JWT_SECRET`. Auth issues a short-lived,
+AI-scoped bearer token for the separately hosted AI REST and Socket.IO services;
+the browser's Auth cookie is host-scoped and is not sent to the AI hostname.
+For the Render frontend Static Site, configure a rewrite from `/*` to
+`/index.html` so direct React Router URLs do not return 404.
 The Notification service exposes `/health` (also `/`) for deployment health checks
 and only starts listening after connecting to RabbitMQ and registering consumers.
 

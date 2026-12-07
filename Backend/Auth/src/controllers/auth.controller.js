@@ -5,6 +5,7 @@ import Config from '../config/config.js'
 import crypto from 'crypto';
 import { PublishToQueue } from '../brokers/rabbitmq.js'
 import sendEmail from '../utils/email.js'
+import { CreateAiAccessToken } from '../utils/aiAccessToken.js'
 
 const authCookieOptions = {
   httpOnly: true,
@@ -52,6 +53,7 @@ export async function RegisterUser(req, res) {
     res.cookie("token", token, authCookieOptions)
     return res.status(201).json({
       msg: "User Register Successfully",
+      aiAccessToken: CreateAiAccessToken(newuser),
       user: {
         id: newuser._id,
         email: newuser.email,
@@ -109,6 +111,7 @@ export async function LoginUser(req, res) {
 
     return res.status(200).json({
       msg: "User Logged in Successfully",
+      aiAccessToken: CreateAiAccessToken(isUserValid),
       user: {
         id: isUserValid._id,
         email: isUserValid.email,
@@ -196,7 +199,7 @@ export async function GoogleAuthCallback(req, res) {
         email: isUserExist.email,
         Fullname: isUserExist.Fullname
       })
-      return res.redirect(`${frontendUrl}/`)
+      return res.redirect(`${frontendUrl}/#ai_token=${encodeURIComponent(CreateAiAccessToken(isUserExist))}`)
     }
 
     const newUser = await AuthModel.create({
@@ -229,7 +232,7 @@ export async function GoogleAuthCallback(req, res) {
       email: newUser.email,
       Fullname: newUser.Fullname
     })
-    return res.redirect(`${frontendUrl}/`)
+    return res.redirect(`${frontendUrl}/#ai_token=${encodeURIComponent(CreateAiAccessToken(newUser))}`)
   } catch (err) {
     console.error(err)
     return res.status(500).json({
@@ -257,6 +260,7 @@ export async function GetMe(req, res) {
 
     return res.status(200).json({
       msg: "User Fetched Successfully",
+      aiAccessToken: CreateAiAccessToken(user),
       user: {
         id: user._id,
         email: user.email,
@@ -270,6 +274,17 @@ export async function GetMe(req, res) {
       error: err.error
     })
   }
+}
+
+export function GetAiSession(req, res) {
+  return res.status(200).json({
+    user: {
+      id: req.user.id,
+      email: req.user.email,
+      Fullname: req.user.Fullname,
+      profileImage: req.user.profileImage
+    }
+  })
 }
 
 /**
@@ -318,6 +333,7 @@ export async function UpdateUser(req, res) {
     res.cookie("token", token, authCookieOptions)
     return res.status(200).json({
       msg: "Profile updated successfully",
+      aiAccessToken: CreateAiAccessToken(user),
       user: {
         id: user._id,
         email: user.email,

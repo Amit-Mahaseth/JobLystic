@@ -98,3 +98,10 @@ export async function GetMe() {
   return response.data
 }
 
+export async function GetAiSession(token) {
+  const response = await api.get('/api/auth/ai-session', {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  return response.data
+}
+

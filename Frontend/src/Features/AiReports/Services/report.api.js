@@ -9,6 +9,19 @@ const API = axios.create({
   withCredentials: true,
 })
 
+let aiAccessToken = null
+
+export const SetAiAccessToken = (token) => {
+  aiAccessToken = token
+}
+
+API.interceptors.request.use((config) => {
+  if (aiAccessToken) {
+    config.headers.Authorization = `Bearer ${aiAccessToken}`
+  }
+  return config
+})
+
 API.interceptors.response.use(
   (response) => response,
   async (error) => {

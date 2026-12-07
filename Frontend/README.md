@@ -156,16 +156,23 @@ The frontend connects directly to two backend microservices with credentials ena
 - **Notification worker**: `https://genai-notification.onrender.com` is a backend
   worker and is not called directly by the frontend.
 
-Authentication relies on cross-origin HTTP-only cookies (`token`).
+Auth sessions use an HTTP-only `token` cookie on the Auth service. Since the
+Auth and AI services have different hostnames, the Auth service also issues a
+one-day, AI-scoped bearer token for AI REST and Socket.IO calls.
+Google OAuth returns that short-lived token in the URL fragment; the frontend
+removes it from the address bar and keeps it only for the current browser tab.
 The production service URLs are defaults; optionally set `VITE_AUTH_API_URL`,
 `VITE_AI_API_URL` (include `/api/report`), and `VITE_AI_SOCKET_URL` in the
 frontend build environment to override them.
 
 Set `FRONTEND_URL=https://joblystic.onrender.com` in both the Auth and AI
-services' Render environment. For Auth, also set `COOKIE_SAME_SITE=none` and
-`COOKIE_SECURE=true` so cross-site session cookies can be used. Set
+services' Render environment. Ensure `JWT_SECRET` is identical in Auth and AI.
+For Auth, set `COOKIE_SAME_SITE=none` and `COOKIE_SECURE=true`. Set
 `GOOGLE_CALLBACK_URL=https://genai-auth-t6ty.onrender.com/api/auth/google/callback`
 in the Auth service and register the same callback URL in Google OAuth settings.
+In the Render Static Site settings, add a **Rewrite** rule from `/*` to
+`/index.html` so direct visits and refreshes on React Router paths resolve to
+the SPA entry point.
 
 ---
 

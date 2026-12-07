@@ -5,7 +5,7 @@ import { UseAuth } from '../Features/Auth/hook/UseAuth.js'
 const SocketContext = createContext(null)
 
 export function SocketProvider({ children }) {
-  const { user, loading } = UseAuth()
+  const { user, loading, aiToken } = UseAuth()
   const [isConnected, setIsConnected] = useState(socket.connected)
   const [connectionError, setConnectionError] = useState(null)
 
@@ -39,17 +39,18 @@ export function SocketProvider({ children }) {
   }, [])
 
   useEffect(() => {
-    if (loading || !user?.id) {
+    if (loading || !user?.id || !aiToken) {
       socket.disconnect()
       return undefined
     }
 
+    socket.auth = { token: aiToken }
     const connectionTimer = window.setTimeout(() => socket.connect(), 0)
     return () => {
       window.clearTimeout(connectionTimer)
       socket.disconnect()
     }
-  }, [loading, user?.id])
+  }, [loading, user?.id, aiToken])
 
   return (
     <SocketContext.Provider value={{ socket, isConnected, connectionError }}>

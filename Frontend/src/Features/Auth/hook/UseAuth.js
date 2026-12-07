@@ -12,6 +12,7 @@ import { Register, Login, Logout, UpdateProfile } from '../services/auth.api.js'
 const getErrorMessage = (err, fallback) =>
   err.response?.data?.msg ||
   err.response?.data?.errors?.[0]?.msg ||
+  err.message ||
   fallback
 
 /**
@@ -27,13 +28,17 @@ const getErrorMessage = (err, fallback) =>
  */
 export const UseAuth = () => {
   const context = useContext(AuthContext)
-  const { user, setuser, loading, setloading } = context
+  const { user, setuser, loading, setloading, setAiToken } = context
 
   const HandleLogin = async ({ email, password }) => {
     setloading(true)
     try {
       const data = await Login({ email, password })
+      if (!data.aiAccessToken) {
+        throw new Error('The Auth service did not issue an AI access token.')
+      }
       setuser(data.user)
+      setAiToken(data.aiAccessToken)
       return { success: true, message: "login successfully" }
     } catch (err) {
       console.error("login failed:", err);
@@ -50,7 +55,11 @@ export const UseAuth = () => {
     setloading(true)
     try {
       const data = await Register({ Fullname: { firstname, lastname }, email, password })
+      if (!data.aiAccessToken) {
+        throw new Error('The Auth service did not issue an AI access token.')
+      }
       setuser(data.user)
+      setAiToken(data.aiAccessToken)
       return {
         success: true,
         message: "register successfully"
@@ -71,6 +80,7 @@ export const UseAuth = () => {
     try {
       await Logout()
       setuser(null)
+      setAiToken(null)
       return { success: true, message: "logout successfully" }
     } catch (err) {
       console.error("logout failed:", err);
@@ -87,6 +97,7 @@ export const UseAuth = () => {
     try {
       const data = await UpdateProfile(profile)
       setuser(data.user)
+      if (data.aiAccessToken) setAiToken(data.aiAccessToken)
       return { success: true, message: data.msg || 'Profile updated successfully' }
     } catch (err) {
       console.error('profile update failed:', err)
@@ -104,5 +115,6 @@ export const UseAuth = () => {
     HandleRegister,
     HandleLogout,
     HandleUpdateProfile,
+    aiToken: context.aiToken,
   }
 }

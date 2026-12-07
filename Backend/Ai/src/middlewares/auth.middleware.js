@@ -11,7 +11,11 @@ import Config from '../config/config.js'
  * @returns {Promise<import('express').Response|void>} Proceeds to next handler or sends 401 error.
  */
 async function VerifyAuthMiddleware(req, res, next) {
-  const token = req.cookies.token
+  const authorization = req.get('authorization')
+  const bearerMatch = typeof authorization === 'string'
+    ? authorization.match(/^Bearer\s+(\S+)$/i)
+    : null
+  const token = bearerMatch?.[1] || req.cookies?.token
   if (!token) {
     return res.status(401).json({
       msg: "Unauthorized"
@@ -20,8 +24,26 @@ async function VerifyAuthMiddleware(req, res, next) {
 
   let decoded
   try {
-    decoded = JWT.verify(token, Config.JWT_SECRET)
+    decoded = JWT.verify(
+      token,
+      Config.JWT_SECRET,
+      bearerMatch ? { audience: 'joblystic-ai' } : undefined
+    )
   } catch {
+    return res.status(401).json({
+      msg: "Unauthorized"
+    })
+  }
+
+  if (
+    bearerMatch &&
+    (
+      !decoded ||
+      decoded.tokenUse !== 'ai' ||
+      typeof decoded.id !== 'string' ||
+      !decoded.id
+    )
+  ) {
     return res.status(401).json({
       msg: "Unauthorized"
     })

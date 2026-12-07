@@ -38,6 +38,11 @@ test("authenticates sockets from the existing token cookie and isolates user roo
   const secret = process.env.JWT_SECRET
   const userOneToken = JWT.sign({ id: "user-one" }, secret)
   const userTwoToken = JWT.sign({ id: "user-two" }, secret)
+  const aiAccessToken = JWT.sign(
+    { id: "user-three", tokenUse: "ai" },
+    secret,
+    { audience: "joblystic-ai", expiresIn: "1h" },
+  )
 
   assert.deepEqual(
     getAuthenticatedSocketClaims(`other=value; token=${userOneToken}`),
@@ -48,6 +53,9 @@ test("authenticates sockets from the existing token cookie and isolates user roo
   assert.equal(getAuthenticatedSocketClaims(`token=${JWT.sign({ id: "user-one" }, "wrong-secret")}`), null)
   assert.equal(getAuthenticatedSocketClaims(`token=${JWT.sign({ id: "user-one" }, secret, { expiresIn: -1 })}`), null)
   assert.equal(getUserRoom("user-one"), "user:user-one")
+  const bearerClaims = getAuthenticatedSocketClaims(`token=${aiAccessToken}`, true)
+  assert.equal(bearerClaims.userId, "user-three")
+  assert.equal(typeof bearerClaims.expiresAt, "number")
 
   assert.equal(serverState.options.cors.credentials, true)
 
@@ -98,4 +106,23 @@ test("rejects sockets without a valid authenticated cookie", async () => {
   assert.equal(error.message, "Unauthorized")
   assert.equal(error.data.code, "AUTH_REQUIRED")
   assert.equal(socket.data.userId, undefined)
+})
+
+test("authenticates sockets with the scoped bearer token in the handshake", async () => {
+  const token = JWT.sign(
+    { id: "user-with-bearer", tokenUse: "ai" },
+    process.env.JWT_SECRET,
+    { audience: "joblystic-ai", expiresIn: "1h" },
+  )
+  const socket = {
+    handshake: { auth: { token } },
+    request: { headers: {} },
+    data: {},
+  }
+
+  await new Promise((resolve, reject) => {
+    serverState.middleware(socket, (error) => error ? reject(error) : resolve())
+  })
+
+  assert.equal(socket.data.userId, "user-with-bearer")
 })

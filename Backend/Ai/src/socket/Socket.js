@@ -26,15 +26,20 @@ function getTokenFromCookieHeader(cookieHeader) {
   return token || null
 }
 
-export function getAuthenticatedSocketClaims(cookieHeader) {
+export function getAuthenticatedSocketClaims(cookieHeader, isBearer = false) {
   const token = getTokenFromCookieHeader(cookieHeader)
   if (!token || !Config.JWT_SECRET) return null
 
   try {
-    const claims = JWT.verify(token, Config.JWT_SECRET)
+    const claims = JWT.verify(
+      token,
+      Config.JWT_SECRET,
+      isBearer ? { audience: 'joblystic-ai' } : undefined
+    )
     if (!claims || typeof claims !== 'object' || typeof claims.id !== 'string' || !claims.id) {
       return null
     }
+    if (isBearer && claims.tokenUse !== 'ai') return null
 
     return {
       userId: claims.id,
@@ -53,7 +58,10 @@ export function getUserRoom(userId) {
 }
 
 export function authenticateSocket(socket, next) {
-  const claims = getAuthenticatedSocketClaims(socket.request.headers.cookie)
+  const bearerToken = socket.handshake?.auth?.token
+  const claims = typeof bearerToken === 'string'
+    ? getAuthenticatedSocketClaims(`token=${encodeURIComponent(bearerToken)}`, true)
+    : getAuthenticatedSocketClaims(socket.request.headers.cookie)
   if (!claims) {
     const error = new Error('Unauthorized')
     error.data = { code: 'AUTH_REQUIRED' }
