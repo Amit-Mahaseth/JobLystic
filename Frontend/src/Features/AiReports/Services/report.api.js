@@ -1,7 +1,11 @@
 import axios from 'axios';
 
 const API = axios.create({
-  baseURL: import.meta.env.VITE_AI_API_URL || 'http://localhost:3002/api/report',
+  baseURL: import.meta.env.VITE_AI_API_URL || (
+    import.meta.env.DEV
+      ? 'http://localhost:3002/api/report'
+      : 'https://genai-ai.onrender.com/api/report'
+  ),
   withCredentials: true,
 })
 

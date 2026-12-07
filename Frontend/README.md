@@ -149,14 +149,23 @@ Deep modular insights segmented across tabs and sub-routes:
 The frontend connects directly to two backend microservices with credentials enabled:
 - **Auth Service**: `http://localhost:3000` in development and
   `https://genai-auth-t6ty.onrender.com` in production (`/api/auth/*`)
-- **AI Report Service**: `http://localhost:3002` (`/api/report/*`)
+- **AI Report Service**: `http://localhost:3002` in development and
+  `https://genai-ai.onrender.com` in production (`/api/report/*`)
+- **AI Socket.IO**: `http://localhost:3002` in development and
+  `https://genai-ai.onrender.com` in production
+- **Notification worker**: `https://genai-notification.onrender.com` is a backend
+  worker and is not called directly by the frontend.
 
 Authentication relies on cross-origin HTTP-only cookies (`token`).
-Set `VITE_AUTH_API_URL` in the frontend environment to override the Auth
-service URL. The deployed Auth service URL is the production default.
-Set `VITE_AI_API_URL` to the deployed AI REST base (for example,
-`https://api.example.com/api/report`) and `VITE_AI_SOCKET_URL` to the deployed
-AI socket origin (for example, `https://api.example.com`) before building.
+The production service URLs are defaults; optionally set `VITE_AUTH_API_URL`,
+`VITE_AI_API_URL` (include `/api/report`), and `VITE_AI_SOCKET_URL` in the
+frontend build environment to override them.
+
+Set `FRONTEND_URL=https://joblystic.onrender.com` in both the Auth and AI
+services' Render environment. For Auth, also set `COOKIE_SAME_SITE=none` and
+`COOKIE_SECURE=true` so cross-site session cookies can be used. Set
+`GOOGLE_CALLBACK_URL=https://genai-auth-t6ty.onrender.com/api/auth/google/callback`
+in the Auth service and register the same callback URL in Google OAuth settings.
 
 ---
 
