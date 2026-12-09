@@ -14,7 +14,9 @@ const _Config={
     EMAIL_USER:process.env.EMAIL_USER,
     GOOGLE_REFRESH_TOKEN:process.env.GOOGLE_REFRESH_TOKEN,
     RABBITMQ_URI:process.env.RABBITMQ_URI,
-    COOKIE_SECURE:process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production',
+    COOKIE_SECURE:process.env.NODE_ENV === 'production'
+        ? process.env.COOKIE_SECURE !== 'false'
+        : false,
     COOKIE_SAME_SITE:process.env.COOKIE_SAME_SITE || (process.env.NODE_ENV === 'production' ? 'none' : 'lax'),
 
     

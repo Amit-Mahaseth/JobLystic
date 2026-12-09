@@ -16,7 +16,21 @@ app.use(cookieParser())
 app.use(express.json())
 app.use(express.urlencoded({ extended: true }))
 app.use(cors({
-  origin: config.FRONTEND_URL,
+  origin: (origin, callback) => {
+    if (!origin) {
+      callback(null, true)
+      return
+    }
+
+    const allowedOrigins = new Set([
+      config.FRONTEND_URL,
+      'http://localhost:5173',
+      'http://127.0.0.1:5173',
+      'https://joblystic.onrender.com',
+    ].filter(Boolean).map((value) => value.replace(/\/+$/, '')))
+
+    callback(null, allowedOrigins.has(origin.replace(/\/+$/, '')))
+  },
   credentials: true
 }))
 app.use(passport.initialize())

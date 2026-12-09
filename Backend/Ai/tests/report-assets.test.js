@@ -715,6 +715,9 @@ test("resume generation safely falls back when research provider fails and sanit
 
   calls.resumeError = Object.assign(new Error("renderer detail"), {
     code: "RESUME_PDF_GENERATION_FAILED",
+    stage: "pdf_render",
+    causeName: "ProtocolError",
+    causeCode: "PDF_RENDER_FAILED",
   })
   const failedResumeOperationId = randomUUID()
   try {
@@ -727,6 +730,10 @@ test("resume generation safely falls back when research provider fails and sanit
     const pdfBody = await pdfResponse.json()
     assert.equal(pdfResponse.status, 500)
     assert.equal(pdfBody.code, "RESUME_PDF_GENERATION_FAILED")
+    assert.equal(pdfBody.reason, "Puppeteer could not render the resume to PDF.")
+    assert.equal(pdfBody.stage, "pdf_render")
+    assert.equal(pdfBody.cause.name, "ProtocolError")
+    assert.equal(pdfBody.cause.code, "PDF_RENDER_FAILED")
     assert.equal(JSON.stringify(pdfBody).includes("renderer detail"), false)
     assert.ok(processingEvents.some((event) =>
       event.event === "processing:failed" &&

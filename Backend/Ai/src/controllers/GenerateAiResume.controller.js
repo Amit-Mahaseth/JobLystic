@@ -5,13 +5,8 @@ import GenerateAiResumeModel from "../models/GenerateAiResume.model.js";
 import { generateResumePdf } from "../services/AiResume/GenerateResumePdf.Service.js";
 import { ResearchCompany } from "../services/CompanyResearch/CompanyResearch.Service.js";
 
-import {
-  createContentFingerprint,
-  getGeminiQuotaResponse,
-  getGeminiInputBudgetResponse,
-  getGeminiNetworkResponse,
-  getGeminiServiceUnavailableResponse,
-} from "../services/GeminiRequest.js";
+import { createContentFingerprint } from "../services/GeminiRequest.js";
+import { getResumeGenerationErrorResponse } from "../errors/ResumeGenerationError.Handler.js";
 import {
   logResumeGenerationTiming,
   measureResumeGenerationStage,
@@ -24,132 +19,6 @@ import {
 } from "../services/socket.service.js";
 
 const inFlightResumeGenerations = new Map();
-
-function isMongoTimeoutError(error) {
-  const name = String(error?.name || "");
-  const code = String(error?.code || "").toUpperCase();
-  const message = String(error?.message || "");
-
-  return (
-    /Mongo.*(Timeout|Selection).*Error/.test(name) ||
-    code === "ETIMEDOUT" ||
-    /buffering timed out|server selection timed out|mongo.*timed out/i.test(message)
-  );
-}
-
-function isMongoConnectionError(error) {
-  return /MongoNetworkError/.test(String(error?.name || ""));
-}
-
-function getResumeGenerationErrorResponse(error) {
-  const inputBudgetResponse = getGeminiInputBudgetResponse(error);
-  if (inputBudgetResponse) {
-    return inputBudgetResponse;
-  }
-
-  const quotaResponse = getGeminiQuotaResponse(error);
-  if (quotaResponse) {
-    return quotaResponse;
-  }
-
-  if (error?.code === "GEMINI_QUOTA_EXHAUSTED") {
-    return {
-      status: 429,
-      body: {
-        msg: "Gemini API quota is temporarily exhausted. Please retry later.",
-        error: "Gemini API quota is temporarily exhausted.",
-        code: "GEMINI_QUOTA_EXHAUSTED",
-        retryAfterSeconds: 2,
-      },
-    };
-  }
-
-  const unavailableResponse = getGeminiServiceUnavailableResponse(error);
-  if (unavailableResponse) {
-    return unavailableResponse;
-  }
-
-  if (error?.code === "GEMINI_SERVICE_UNAVAILABLE") {
-    return {
-      status: 503,
-      body: {
-        msg: "The AI service is temporarily busy. Please retry shortly.",
-        error: "Gemini service is temporarily unavailable.",
-        code: "GEMINI_SERVICE_UNAVAILABLE",
-        retryAfterSeconds: 2,
-      },
-    };
-  }
-
-  const networkResponse = getGeminiNetworkResponse(error);
-  if (networkResponse) {
-    return networkResponse;
-  }
-
-  if (error?.code === "FIRECRAWL_SEARCH_FAILED") {
-    return {
-      status: 502,
-      body: {
-        msg: "Company or role research could not reach its search provider.",
-        error: "Research provider request failed.",
-        code: error.code,
-      },
-    };
-  }
-
-  if (error?.code === "RESEARCH_WAIT_TIMEOUT") {
-    return {
-      status: 503,
-      body: {
-        msg: "Company research is still in progress. Please retry shortly.",
-        error: "Research is still processing.",
-        code: error.code,
-      },
-    };
-  }
-
-  if (error?.code === "RESUME_PDF_GENERATION_FAILED") {
-    return {
-      status: 500,
-      body: {
-        msg: "The resume PDF could not be generated.",
-        error: "PDF generation failed.",
-        code: error.code,
-      },
-    };
-  }
-
-  if (isMongoTimeoutError(error)) {
-    return {
-      status: 503,
-      body: {
-        msg: "Database operation timed out. Please retry shortly.",
-        error: "MongoDB operation timed out.",
-        code: "MONGODB_TIMEOUT",
-      },
-    };
-  }
-
-  if (isMongoConnectionError(error)) {
-    return {
-      status: 503,
-      body: {
-        msg: "Database connection failed. Please retry shortly.",
-        error: "MongoDB connection failed.",
-        code: "MONGODB_CONNECTION_ERROR",
-      },
-    };
-  }
-
-  return {
-    status: 500,
-    body: {
-      msg: "Resume generation failed.",
-      error: "The request could not be completed.",
-      code: "RESUME_GENERATION_FAILED",
-    },
-  };
-}
 
 function sendResumePdf(res, reportId, pdfBuffer, metadata = {}) {
   res.set({

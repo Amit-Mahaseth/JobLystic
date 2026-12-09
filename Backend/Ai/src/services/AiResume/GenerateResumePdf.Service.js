@@ -18,16 +18,19 @@ const ai = createGeminiClient()
  */
 async function GeneratePdf({ resumeHtml }) {
   let browser;
+  let stage = "pdf_browser_launch";
   try {
     browser = await measureResumeGenerationStage(
       "pdf_browser_launch",
       () => Puppeteer.launch()
     );
+    stage = "pdf_new_page";
     const page = await measureResumeGenerationStage(
       "pdf_new_page",
       () => browser.newPage()
     );
 
+    stage = "pdf_content_load";
     await measureResumeGenerationStage(
       "pdf_content_load",
       () => page.setContent(resumeHtml, {
@@ -35,10 +38,12 @@ async function GeneratePdf({ resumeHtml }) {
         timeout: 120_000,
       })
     );
+    stage = "pdf_print_media_setup";
     await measureResumeGenerationStage(
       "pdf_print_media_setup",
       () => page.emulateMediaType("print")
     );
+    stage = "pdf_render";
     return await measureResumeGenerationStage("pdf_render", () =>
       page.pdf({
         format: "A4",
@@ -52,9 +57,19 @@ async function GeneratePdf({ resumeHtml }) {
       })
     );
   } catch (cause) {
+    console.error("[ResumePdfError] generation failed", {
+      stage,
+      causeName: cause?.name,
+      causeCode: cause?.code,
+      causeMessage: cause?.message,
+    });
     const error = new Error("Resume PDF generation failed.");
     error.name = "ResumePdfGenerationError";
     error.code = "RESUME_PDF_GENERATION_FAILED";
+    error.stage = stage;
+    error.causeName = cause?.name;
+    error.causeCode = cause?.code;
+    error.causeMessage = cause?.message;
     error.cause = cause;
     throw error;
   } finally {
@@ -65,11 +80,11 @@ async function GeneratePdf({ resumeHtml }) {
           () => browser.close()
         );
       } catch (cause) {
-        const error = new Error("Resume PDF generation failed.");
-        error.name = "ResumePdfGenerationError";
-        error.code = "RESUME_PDF_GENERATION_FAILED";
-        error.cause = cause;
-        throw error;
+        console.error("[ResumePdfError] browser close failed", {
+          causeName: cause?.name,
+          causeCode: cause?.code,
+          causeMessage: cause?.message,
+        });
       }
     }
   }

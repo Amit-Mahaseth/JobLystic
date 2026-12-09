@@ -7,30 +7,14 @@ import ExtractResume from "../services/Report/ExtractResume.Service.js";
 import OptimizeReportInputs from "../services/Report/OptimizeReportInputs.Service.js";
 import {
   createContentFingerprint,
-  GeminiQuotaError,
-  GeminiInputBudgetError,
-  GeminiServiceUnavailableError,
-  GeminiNetworkError,
-  getGeminiQuotaResponse,
-  getGeminiInputBudgetResponse,
-  getGeminiServiceUnavailableResponse,
-  getGeminiNetworkResponse,
 } from "../services/GeminiRequest.js";
+import { getGeminiErrorResponse, isGeminiError } from "../errors/GeminiError.Handler.js";
 import {
   emitProcessingCompleted,
   emitProcessingFailed,
   emitProcessingProgress,
   isValidOperationId,
 } from "../services/socket.service.js";
-
-function getGeminiRequestErrorResponse(error) {
-  return (
-    getGeminiInputBudgetResponse(error) ||
-    getGeminiQuotaResponse(error) ||
-    getGeminiServiceUnavailableResponse(error) ||
-    getGeminiNetworkResponse(error)
-  );
-}
 
 async function getProjectAnalysesWithIds(userId) {
   const userObjectId = new mongoose.Types.ObjectId(userId);
@@ -141,12 +125,7 @@ try {
     optimizedInputs.optimizedJobDescription;
 
 } catch (error) {
-  if (
-    error instanceof GeminiQuotaError ||
-    error instanceof GeminiInputBudgetError ||
-    error instanceof GeminiServiceUnavailableError ||
-    error instanceof GeminiNetworkError
-  ) {
+  if (isGeminiError(error)) {
     throw error;
   }
   console.error("Input optimization failed:", error.message);
@@ -189,7 +168,7 @@ const InterviewReportGenerated = await InterviewReportModel.create({
       InterviewReportGenerated,
     });
   } catch (err) {
-    const geminiResponse = getGeminiRequestErrorResponse(err);
+    const geminiResponse = getGeminiErrorResponse(err);
     emitProcessingFailed(
       userId,
       operationId,

@@ -1,6 +1,7 @@
 import { Server } from 'socket.io'
 import JWT from 'jsonwebtoken'
 import Config from '../config/config.js'
+import { isOriginAllowed } from '../config/cors.js'
 
 const COOKIE_NAME = 'token'
 let io
@@ -83,11 +84,9 @@ export const initializeSocket = (server) => {
 
   io = new Server(server, {
     cors: {
-      origin: (process.env.FRONTEND_URL || (
-        process.env.NODE_ENV === 'production'
-          ? 'https://joblystic.onrender.com'
-          : 'http://localhost:5173'
-      )).replace(/\/+$/, ''),
+      origin: (origin, callback) => {
+        callback(null, isOriginAllowed(origin));
+      },
       credentials: true,
     },
   })

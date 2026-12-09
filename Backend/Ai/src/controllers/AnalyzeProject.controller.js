@@ -9,26 +9,14 @@ import {
 } from "../services/ProjectAnalyze/ProjectAnalyze.Service.js";
 import {
   createContentFingerprint,
-  getGeminiQuotaResponse,
-  getGeminiInputBudgetResponse,
-  getGeminiServiceUnavailableResponse,
-  getGeminiNetworkResponse,
 } from "../services/GeminiRequest.js";
+import { getGeminiErrorResponse } from "../errors/GeminiError.Handler.js";
 import {
   emitProcessingCompleted,
   emitProcessingFailed,
   emitProcessingProgress,
   isValidOperationId,
 } from "../services/socket.service.js";
-
-function getGeminiRequestErrorResponse(error) {
-  return (
-    getGeminiInputBudgetResponse(error) ||
-    getGeminiQuotaResponse(error) ||
-    getGeminiServiceUnavailableResponse(error) ||
-    getGeminiNetworkResponse(error)
-  );
-}
 
 function hasErrorsForSource(project, source) {
   const errorSources = source === "deployed" ? ["deployed", "lighthouse"] : ["github"];
@@ -74,7 +62,7 @@ async function GetProjectAnalysisById(req, res) {
       analysisDate: analysis.updatedAt,
     });
   } catch (error) {
-    const quotaResponse = getGeminiRequestErrorResponse(error);
+    const quotaResponse = getGeminiErrorResponse(error);
     if (quotaResponse) {
       return res.status(quotaResponse.status).json(quotaResponse.body);
     }
@@ -106,7 +94,7 @@ async function GetResumeProjectAnalysis(req, res) {
       },
     });
   } catch (error) {
-    const quotaResponse = getGeminiRequestErrorResponse(error);
+    const quotaResponse = getGeminiErrorResponse(error);
     if (quotaResponse) {
       return res.status(quotaResponse.status).json(quotaResponse.body);
     }
@@ -199,7 +187,7 @@ async function GetAvailableProjects(req, res) {
       projects,
     });
   } catch (error) {
-    const quotaResponse = getGeminiRequestErrorResponse(error);
+    const quotaResponse = getGeminiErrorResponse(error);
     emitProcessingFailed(
       userId,
       operationId,
@@ -375,7 +363,7 @@ async function AnalyzeResumeProjects(req, res) {
       AnalyzedProject: analyzedProject,
     });
   } catch (error) {
-    const quotaResponse = getGeminiRequestErrorResponse(error);
+    const quotaResponse = getGeminiErrorResponse(error);
     emitProcessingFailed(
       userId,
       operationId,
