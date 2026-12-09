@@ -51,7 +51,8 @@ RUN chown node:node /app
 
 USER node
 RUN npm ci --omit=dev
-RUN npx puppeteer browsers install chrome
+RUN npx puppeteer browsers clear \
+    && npx puppeteer browsers install chrome
 COPY --chown=node:node . .
 
 EXPOSE 3002
