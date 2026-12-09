@@ -38,6 +38,9 @@ RUN apt-get update \
     libxss1 \
     libxtst6 \
     xdg-utils \
+        libxkbcommon0 \
+    libatspi2.0-0 \
+    libxshmfence1 \
   && rm -rf /var/lib/apt/lists/* \
   && mkdir -p /home/node/.cache/puppeteer \
   && chown -R node:node /home/node/.cache
