@@ -12,6 +12,15 @@ test('GET /api/auth/getme returns 401 when no auth cookie is present', async () 
   expect(body.msg).toBe('Unauthorized')
 })
 
+test('POST /api/auth/logout clears the auth cookie without requiring a valid token', async () => {
+  const response = await request('/api/auth/logout', {method: 'POST'})
+  const body = await response.json()
+
+  expect(response.status).toBe(200)
+  expect(body.msg).toBe('Logout Successfully')
+  expect(response.headers.get('set-cookie')).toContain('token=;')
+})
+
 test('GET /api/auth/ai-session accepts only the AI bearer token audience', async () => {
   mocks.verify.mockReturnValue({
     id: 'user-123',

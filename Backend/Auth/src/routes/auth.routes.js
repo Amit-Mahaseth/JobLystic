@@ -30,9 +30,9 @@ router.post('/login', Validation.LoginValidationRule, AuthController.LoginUser)
 /**
  * @route POST /api/auth/logout
  * @desc Clear authentication session cookie
- * @access Private
+ * @access Public
  */
-router.post('/logout', AuthMiddleware.AuthMiddleware, AuthController.LogoutUser)
+router.post('/logout', AuthController.LogoutUser)
 
 /**
  * @route GET /api/auth/google/callback
