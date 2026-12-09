@@ -1,3 +1,4 @@
+
 FROM node:24-bookworm-slim
 
 ENV NODE_ENV=production
@@ -6,6 +7,7 @@ ENV PUPPETEER_CACHE_DIR=/home/node/.cache/puppeteer
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     ca-certificates \
+    unzip \
     fonts-liberation \
     libasound2 \
     libatk-bridge2.0-0 \
@@ -38,7 +40,7 @@ RUN apt-get update \
     libxss1 \
     libxtst6 \
     xdg-utils \
-        libxkbcommon0 \
+    libxkbcommon0 \
     libatspi2.0-0 \
     libxshmfence1 \
   && rm -rf /var/lib/apt/lists/* \
