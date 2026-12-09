@@ -57,7 +57,7 @@ RUN npm ci --omit=dev
 RUN rm -rf /home/node/.cache/puppeteer \
     && mkdir -p /home/node/.cache/puppeteer \
     && npx puppeteer browsers install chrome \
-    && node -e "const p=require('puppeteer'); const fs=require('fs'); const path=p.executablePath(); console.log('Chrome path:',path); if(!fs.existsSync(path)) process.exit(1)"
+    && node -e "const p=require('puppeteer'); const fs=require('fs'); (async()=>{const path=await p.executablePath(); console.log('Chrome path:',path); if(!fs.existsSync(path)) throw new Error('Chrome executable not found: '+path)})().catch(err=>{console.error(err); process.exitCode=1})"
 COPY --chown=node:node . .
 
 EXPOSE 3002
