@@ -51,8 +51,11 @@ RUN chown node:node /app
 
 USER node
 RUN npm ci --omit=dev
-RUN npx puppeteer browsers clear \
-    && npx puppeteer browsers install chrome
+
+RUN rm -rf /home/node/.cache/puppeteer \
+    && mkdir -p /home/node/.cache/puppeteer \
+    && npx puppeteer browsers install chrome \
+    && node -e "const p=require('puppeteer'); const fs=require('fs'); const path=p.executablePath(); console.log('Chrome path:',path); if(!fs.existsSync(path)) process.exit(1)"
 COPY --chown=node:node . .
 
 EXPOSE 3002
