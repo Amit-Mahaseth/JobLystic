@@ -477,6 +477,86 @@
     grid-column: 1 / -1;
   }
 
+  .analysis-field--resume {
+    display: grid;
+    gap: 14px;
+    padding: 20px;
+    border: 1px solid var(--ui-line);
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--ui-accent-soft) 30%, var(--ui-surface));
+
+    .resume-heading {
+      justify-content: flex-start;
+      align-items: center;
+      gap: 12px;
+      margin: 0;
+
+      > div {
+        gap: 3px;
+      }
+
+      h2 {
+        font-size: 17px;
+      }
+
+      p {
+        margin: 0;
+        color: var(--ui-muted);
+        font-size: 12px;
+        font-weight: 400;
+      }
+
+      > svg {
+        margin-left: auto;
+      }
+    }
+
+    .resume-dropzone {
+      min-height: 92px;
+      gap: 14px;
+      padding: 16px;
+      border: 1px dashed var(--ui-line);
+      border-radius: 12px;
+      background: var(--ui-surface);
+    }
+
+    .resume-dropzone__icon {
+      width: 44px;
+      height: 44px;
+      border-color: transparent;
+      border-radius: 12px;
+      background: var(--ui-accent-soft);
+    }
+
+    .resume-dropzone__copy {
+      flex: 1;
+
+      h2 {
+        font-size: 14px;
+      }
+
+      p {
+        margin-top: 4px;
+        font-size: 12px;
+      }
+    }
+
+    .choose-file {
+      min-height: 42px;
+      margin-left: auto;
+      padding: 0 15px;
+      border-color: var(--ui-accent-strong);
+      color: var(--ui-surface);
+      background: var(--ui-accent-strong);
+
+      &:hover:not(:disabled) {
+        border-color: var(--ui-accent);
+        color: var(--ui-surface);
+        background: var(--ui-accent);
+      }
+    }
+  }
+
   .analysis-field__heading {
     display: flex;
     align-items: center;
@@ -777,6 +857,22 @@
     .analysis-field--resume,
     .analysis-actions {
       grid-column: auto;
+    }
+
+    .analysis-field--resume {
+      gap: 12px;
+      padding: 15px;
+
+      .resume-dropzone {
+        min-height: 0;
+        gap: 11px;
+        padding: 14px;
+      }
+
+      .choose-file {
+        width: 100%;
+        margin-left: 0;
+      }
     }
 
     .dashboard-overview__section-heading {

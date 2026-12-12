@@ -809,6 +809,10 @@ function Dashboard() {
                 </div>
               ) : (
                 <>
+                  <div className="resume-dropzone__copy">
+                    <h2>Select a PDF resume</h2>
+                    <p>Choose a file from your device to get started.</p>
+                  </div>
                   <button
                     className="choose-file"
                     type="button"

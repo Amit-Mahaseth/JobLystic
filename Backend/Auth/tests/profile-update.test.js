@@ -77,3 +77,33 @@ test('POST /api/auth/update accepts an uploaded image data URL', async () => {
     {new: true, runValidators: true}
   )
 })
+
+test('POST /api/auth/update changes a password without requiring name fields', async () => {
+  const user = {
+    _id: 'user-password-only',
+    email: 'person@example.com',
+    Fullname: {firstname: 'Person', lastname: 'User'},
+    profileImage: ''
+  }
+  mocks.verify.mockReturnValue({id: user._id, email: user.email})
+  mocks.hash.mockResolvedValue('hashed-new-password')
+  mocks.sign.mockReturnValue('password-updated-token')
+  mocks.findByIdAndUpdate.mockResolvedValue(user)
+
+  const response = await request('/api/auth/update', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      cookie: 'token=valid-token'
+    },
+    body: JSON.stringify({password: 'new-password-123'})
+  })
+
+  expect(response.status).toBe(200)
+  expect(mocks.hash).toHaveBeenCalledWith('new-password-123', 10)
+  expect(mocks.findByIdAndUpdate).toHaveBeenCalledWith(
+    user._id,
+    {password: 'hashed-new-password'},
+    {new: true, runValidators: true}
+  )
+})

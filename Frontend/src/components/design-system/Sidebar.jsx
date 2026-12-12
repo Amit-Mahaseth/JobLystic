@@ -29,18 +29,6 @@ const navigationGroups = [
   },
 ]
 
-const referenceNavigationGroups = [
-  {
-    label: '',
-    items: [
-      { id: 'overview', label: 'Overview', icon: 'overview', section: 'overview' },
-      { id: 'reports', label: 'All reports', icon: 'reports', to: '/interviewAllreport' },
-      { id: 'library', label: 'AI library', icon: 'library', to: '/ai-library' },
-      { id: 'projects', label: 'Project analysis', icon: 'projects', section: 'project-analyzer' },
-    ],
-  },
-]
-
 function NavigationIcon({ name }) {
   const paths = {
     home: <><path d="m3 10 9-7 9 7" /><path d="M5 9v12h14V9M9 21v-7h6v7" /></>,
@@ -82,15 +70,13 @@ export default function Sidebar({
   onLogout,
   logoutLoading = false,
   logoutError = '',
-  referenceMode = false,
 }) {
   const { pathname, hash } = useLocation()
   const { user } = UseAuth()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuToggleRef = useRef(null)
-  const availableGroups = referenceMode ? referenceNavigationGroups : navigationGroups
   const activeSection = pathname === '/' || pathname === '/dashboard'
-    ? availableGroups.flatMap((group) => group.items)
+    ? navigationGroups.flatMap((group) => group.items)
       .find((item) => item.section && `#${item.section}` === hash)?.id || active
     : active
 
@@ -129,7 +115,7 @@ export default function Sidebar({
       </div>
 
       <nav className="jl-sidebar__navigation" id="jl-primary-navigation" aria-label="Main navigation">
-        {availableGroups.map((group) => (
+        {navigationGroups.map((group) => (
           <div className="jl-sidebar__group" key={group.label}>
             {group.label && <p>{group.label}</p>}
             {group.items.map((item) => {

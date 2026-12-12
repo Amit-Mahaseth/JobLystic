@@ -208,7 +208,7 @@ export default function AiLibrary() {
 
   return (
     <main className="ir-page ai-library-page" data-theme={theme}>
-      <WorkspaceNavigation active="library" referenceMode />
+      <WorkspaceNavigation active="library" />
       <Topbar
         context="AI library"
         actions={

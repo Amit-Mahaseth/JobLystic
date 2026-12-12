@@ -322,7 +322,7 @@
 .jl-template-options button.active { border-color: var(--purple); background: var(--purple); color: #fff; }
 .jl-export-button { position: relative; min-height: 44px; margin-top: auto; border: 0; border-radius: 10px; background: var(--ink); color: #fff; overflow: hidden; cursor: pointer; }
 .jl-export-button span { position: absolute; inset: 0 auto 0 0; background: var(--purple); transition: width .1s linear; }
-.jl-export-button b { position: relative; z-index: 1; font-size: 12px; }
+.jl-export-button b { position: relative; z-index: 1; color: #fff; font-size: 12px; }
 .jl-export-button:disabled { cursor: progress; }
 .builder-stage.template-1 .jl-builder-paper > strong { display: block; margin: -22px -22px 0; padding: 18px 22px; background: var(--ink); color: #fff; }
 .builder-stage.template-1 .jl-builder-paper > span { color: var(--coral); }

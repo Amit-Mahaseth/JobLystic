@@ -7,6 +7,7 @@ import { useTheme } from '../../../contexts/themeContext.js'
 import ToggleTheme from '../../../components/ToggleTheme/ToggleTheme.jsx'
 import '../../../styles/visual-system.scss'
 import GoogleAuthButton from '../components/GoogleAuthButton.jsx'
+import PasswordInput from '../components/PasswordInput.jsx'
 
 /**
  * Registration page component allowing new users to create an account.
@@ -128,18 +129,19 @@ function Register() {
               />
             </label>
 
-            <label className="auth-field" htmlFor="register-password">
-              Password
-              <input
+            <div className="auth-field">
+              <label htmlFor="register-password">Password</label>
+              <PasswordInput
                 autoComplete="new-password"
                 id="register-password"
                 name="password"
+                minLength={6}
                 placeholder="Create a password"
-                type="password"
+                required
                 value={Password}
                 onChange={(e) => setPassword(e.target.value)}
               />
-            </label>
+            </div>
 
             <button className="auth-submit" disabled={loading} type="submit">
               Create Account

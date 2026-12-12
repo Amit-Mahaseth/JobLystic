@@ -7,6 +7,7 @@ import { useTheme } from '../../../contexts/themeContext.js'
 import ToggleTheme from '../../../components/ToggleTheme/ToggleTheme.jsx'
 import '../../../styles/visual-system.scss'
 import GoogleAuthButton from '../components/GoogleAuthButton.jsx'
+import PasswordInput from '../components/PasswordInput.jsx'
 
 /**
  * Login page component allowing users to sign in with email and password.
@@ -118,19 +119,18 @@ function Login() {
               />
             </label>
 
-            <label className="auth-field" htmlFor="login-password">
-              Password
-              <input
+            <div className="auth-field">
+              <label htmlFor="login-password">Password</label>
+              <PasswordInput
                 autoComplete="current-password"
                 id="login-password"
                 name="password"
                 placeholder="Enter your password"
                 required
-                type="password"
                 value={password}
                 onChange={(e) => { setPassword(e.target.value) }}
               />
-            </label>
+            </div>
 
             <div className="auth-form__options">
               <label className="auth-checkbox">

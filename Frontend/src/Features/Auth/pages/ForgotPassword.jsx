@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import BrandLogo from '../../../components/BrandLogo.jsx'
 import { useTheme } from '../../../contexts/themeContext.js'
 import ToggleTheme from '../../../components/ToggleTheme/ToggleTheme.jsx'
+import PasswordInput from '../components/PasswordInput.jsx'
 import {
   RequestPasswordReset,
   ResetPassword,
@@ -23,8 +24,6 @@ function ForgotPassword() {
   const [otp, setOtp] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -162,83 +161,37 @@ function ForgotPassword() {
                 <>
                   <div className="auth-field">
                     <label htmlFor="new-password">New password</label>
-                    <div className="auth-password-field">
-                      <input
-                        autoComplete="new-password"
-                        className={`auth-password-input${passwordsMatch ? ' is-match' : ''}`}
-                        id="new-password"
-                        minLength={6}
-                        required
-                        type={showPassword ? 'text' : 'password'}
-                        value={password}
-                        onChange={(event) => {
-                          setError('')
-                          setPassword(event.target.value)
-                        }}
-                      />
-                      <button
-                        aria-label={showPassword ? 'Hide new password' : 'Show new password'}
-                        aria-pressed={showPassword}
-                        className="auth-password-toggle"
-                        onClick={() => setShowPassword((visible) => !visible)}
-                        type="button"
-                      >
-                        <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-                          {showPassword ? (
-                            <>
-                              <path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8" />
-                              <path d="M9.9 5.2A10.7 10.7 0 0112 5c6.4 0 10 7 10 7a15.7 15.7 0 01-3 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10.7 10.7 0 004.1-.8" />
-                            </>
-                          ) : (
-                            <>
-                              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
-                              <circle cx="12" cy="12" r="3" />
-                            </>
-                          )}
-                        </svg>
-                      </button>
-                    </div>
+                    <PasswordInput
+                      autoComplete="new-password"
+                      className={passwordsMatch ? 'is-match' : ''}
+                      id="new-password"
+                      minLength={6}
+                      required
+                      value={password}
+                      visibilityLabel="new password"
+                      onChange={(event) => {
+                        setError('')
+                        setPassword(event.target.value)
+                      }}
+                    />
                   </div>
                   <div className="auth-field">
                     <label htmlFor="confirm-new-password">Confirm new password</label>
-                    <div className="auth-password-field">
-                      <input
-                        aria-describedby={confirmPassword ? 'password-match-message' : undefined}
-                        aria-invalid={confirmPassword.length > 0 && !passwordsMatch}
-                        autoComplete="new-password"
-                        className={`auth-password-input${confirmPassword ? (passwordsMatch ? ' is-match' : ' is-mismatch') : ''}`}
-                        id="confirm-new-password"
-                        minLength={6}
-                        required
-                        type={showConfirmPassword ? 'text' : 'password'}
-                        value={confirmPassword}
-                        onChange={(event) => {
-                          setError('')
-                          setConfirmPassword(event.target.value)
-                        }}
-                      />
-                      <button
-                        aria-label={showConfirmPassword ? 'Hide confirmation password' : 'Show confirmation password'}
-                        aria-pressed={showConfirmPassword}
-                        className="auth-password-toggle"
-                        onClick={() => setShowConfirmPassword((visible) => !visible)}
-                        type="button"
-                      >
-                        <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-                          {showConfirmPassword ? (
-                            <>
-                              <path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8" />
-                              <path d="M9.9 5.2A10.7 10.7 0 0112 5c6.4 0 10 7 10 7a15.7 15.7 0 01-3 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10.7 10.7 0 004.1-.8" />
-                            </>
-                          ) : (
-                            <>
-                              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
-                              <circle cx="12" cy="12" r="3" />
-                            </>
-                          )}
-                        </svg>
-                      </button>
-                    </div>
+                    <PasswordInput
+                      aria-describedby={confirmPassword ? 'password-match-message' : undefined}
+                      aria-invalid={confirmPassword.length > 0 && !passwordsMatch}
+                      autoComplete="new-password"
+                      className={confirmPassword ? (passwordsMatch ? 'is-match' : 'is-mismatch') : ''}
+                      id="confirm-new-password"
+                      minLength={6}
+                      required
+                      value={confirmPassword}
+                      visibilityLabel="confirmation password"
+                      onChange={(event) => {
+                        setError('')
+                        setConfirmPassword(event.target.value)
+                      }}
+                    />
                     {confirmPassword && (
                       <p
                         className={`auth-password-feedback ${passwordsMatch ? 'is-match' : 'is-mismatch'}`}
