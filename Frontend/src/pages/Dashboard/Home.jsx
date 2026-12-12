@@ -6,10 +6,13 @@ import {UseAuth} from '../../Features/Auth/hook/UseAuth.js'
 import AiGeneratedResumeSection from '../../Features/AiReports/components/AiGeneratedResumeSection.jsx'
 import ProjectAnalysisSection from '../../Features/AiReports/components/ProjectAnalysisSection.jsx'
 import WorkspaceNavigation from '../../components/WorkspaceNavigation.jsx'
-import ToggleTheme from '../../components/ToggleTheme/ToggleTheme.jsx'
+import Topbar from '../../components/design-system/Topbar.jsx'
+import IconTile from '../../components/design-system/IconTile.jsx'
+import ScoreRing from '../../components/design-system/ScoreRing.jsx'
 import { GetAiLibrary } from '../../Features/AiReports/Services/report.api.js'
 import { useTheme } from '../../contexts/themeContext.js'
 import '../../styles/visual-system.scss'
+import '../../styles/dashboard.scss'
 
 const getReportTitle = (report) => {
   if (report.reportTitle?.trim()) return report.reportTitle.trim()
@@ -100,6 +103,25 @@ function Icon({ name, size = 20 }) {
         <path d="m15 17 2 2 4-4" />
       </>
     ),
+    resumeAnalysis: (
+      <>
+        <path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7" />
+        <path d="M13 3v7h7m-7-7v7h7M8 14h3m-3 3h2" />
+        <circle cx="17" cy="17" r="3" />
+        <path d="m19.2 19.2 1.8 1.8" />
+      </>
+    ),
+    code: (
+      <>
+        <path d="m8 7-5 5 5 5m8-10 5 5-5 5m-2-12-4 14" />
+      </>
+    ),
+    resumeBuilder: (
+      <>
+        <path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z" />
+        <path d="M13 3v7h7m-12 3h8m-8 4h8" />
+      </>
+    ),
     checkCircle: (
       <>
         <circle cx="12" cy="12" r="9" />
@@ -168,10 +190,13 @@ function Dashboard() {
   })
   const [libraryLoading, setLibraryLoading] = useState(true)
   const [libraryError, setLibraryError] = useState('')
+  const [activityFilter, setActivityFilter] = useState('All')
   const [selectedResumeReportId, setSelectedResumeReportId] = useState('')
   const [reportSearch, setReportSearch] = useState('')
   const [isResumeReportDialogOpen, setIsResumeReportDialogOpen] = useState(false)
   const [selectedProjectReportId, setSelectedProjectReportId] = useState('')
+  const [projectDiscoveryRequest, setProjectDiscoveryRequest] = useState({ reportId: '', requestId: 0 })
+  const [projectDiscoveryPending, setProjectDiscoveryPending] = useState(false)
   const [projectReportSearch, setProjectReportSearch] = useState('')
   const [isProjectReportDialogOpen, setIsProjectReportDialogOpen] = useState(false)
   const [generatingReport, setGeneratingReport] = useState(false)
@@ -352,18 +377,18 @@ function Dashboard() {
   const selectedProjectReport = savedReports.find(
     (report) => String(report._id) === selectedProjectReportId,
   )
+  const hasAnalyzedSelectedProjectReport =
+    projectDiscoveryRequest.requestId > 0
+    && projectDiscoveryRequest.reportId === selectedProjectReportId
   const latestReport = savedReports[0]
+  const latestGeneratedResume = libraryResources.generatedResumes.reduce(
+    (latest, resume) => !latest || getDateValue(resume.generatedAt || resume.updatedAt) > getDateValue(latest.generatedAt || latest.updatedAt)
+      ? resume
+      : latest,
+    null,
+  )
   const latestScore = latestReport?.readiness?.OverallScore
   const hasLatestScore = typeof latestScore === 'number' && Number.isFinite(latestScore)
-  const latestScorePercent = hasLatestScore ? Math.min(100, Math.max(0, latestScore)) : 0
-  const readinessDimensions = Array.isArray(latestReport?.readiness?.dimensions)
-    ? latestReport.readiness.dimensions.filter(
-      (dimension) => typeof dimension.score === 'number' && Number.isFinite(dimension.score),
-    ).slice(0, 4)
-    : []
-  const priorityAreas = Array.isArray(latestReport?.readiness?.priorityAreas)
-    ? latestReport.readiness.priorityAreas.slice(0, 3)
-    : []
   const analyzedProjectCount = libraryResources.projectAnalyses.reduce(
     (count, analysis) => count + (Array.isArray(analysis.projects) ? analysis.projects.length : 0),
     0,
@@ -374,32 +399,14 @@ function Dashboard() {
 
     return {
       id: `report-${report._id}`,
+      kind: 'analysis',
       category: 'Resume analysis',
-      title: getReportTitle(report),
+      title: report.targetRole?.trim() || getReportTitle(report),
       date: report.createdAt,
       value: hasScore ? `${score} / 100` : 'Report ready',
       icon: 'fileCheck',
       to: `/interview-report/report/${report._id}`,
     }
-  })
-  const projectActivities = libraryResources.projectAnalyses.flatMap((analysis) => {
-    const report = savedReports.find(
-      (savedReport) => String(savedReport._id) === String(analysis.report),
-    )
-
-    return (Array.isArray(analysis.projects) ? analysis.projects : []).map((project) => {
-      const codeScore = project.Github?.repositories?.[0]?.codeQuality?.score
-
-      return {
-        id: `project-${analysis._id}-${project._id}`,
-        category: 'Project analysis',
-        title: project.ProjectName || 'Portfolio project',
-        date: analysis.updatedAt || analysis.createdAt || report?.createdAt,
-        value: typeof codeScore === 'number' ? `${codeScore} / 100` : 'Review ready',
-        icon: 'skills',
-        to: project._id ? `/ai-library/projects/${project._id}` : '/ai-library',
-      }
-    })
   })
   const resumeActivities = libraryResources.generatedResumes.map((resume) => {
     const report = savedReports.find(
@@ -408,44 +415,34 @@ function Dashboard() {
 
     return {
       id: `resume-${resume._id || resume.report}`,
+      kind: 'resume',
       category: 'Resume builder',
-      title: report ? getReportTitle(report) : resume.fileName || 'Tailored resume',
+      title: report?.targetRole || (report ? getReportTitle(report) : resume.fileName || 'Tailored resume'),
       date: resume.generatedAt || resume.updatedAt || report?.createdAt,
       value: 'PDF ready',
       icon: 'file',
       to: '/ai-library',
     }
   })
-  const recentActivities = [...reportActivities, ...projectActivities, ...resumeActivities]
+  const recentActivities = [...reportActivities, ...resumeActivities]
     .sort((left, right) => getDateValue(right.date) - getDateValue(left.date))
     .slice(0, 4)
+  const filteredRecentActivities = recentActivities.filter((activity) =>
+    activityFilter === 'All' || activity.kind === (activityFilter === 'Analysis' ? 'analysis' : 'resume'),
+  )
   const recommendedSteps = [
-    priorityAreas[0]
-      ? {
-        category: 'SKILL',
-        title: priorityAreas[0],
-        description: 'Priority area from your latest report.',
-        to: `/interview-report/report/${latestReport._id}/readiness`,
-      }
-      : {
-        category: 'START HERE',
-        title: latestReport ? 'Review your career report' : 'Analyze your resume against a role',
-        description: 'See role alignment and the areas to focus on next.',
-        to: latestReport
-          ? `/interview-report/report/${latestReport._id}`
-          : '#new-assessment',
-      },
     {
-      category: 'PROJECT',
-      title: analyzedProjectCount > 0 ? 'Review your project analysis' : 'Audit a project from your resume',
+      title: 'Review your career report',
+      description: 'See role alignment and the areas to focus on next.',
+      to: latestReport ? `/interview-report/report/${latestReport._id}` : '#new-assessment',
+    },
+    {
+      title: 'Review your project analysis',
       description: 'Check code quality, security and performance.',
       to: analyzedProjectCount > 0 ? '/ai-library' : '#project-analyzer',
     },
     {
-      category: 'RESUME',
-      title: libraryResources.generatedResumes.length > 0
-        ? 'Open your tailored resume'
-        : 'Create a tailored ATS resume',
+      title: 'Open your tailored resume',
       description: 'Build from your saved career report.',
       to: libraryResources.generatedResumes.length > 0 ? '/ai-library' : '#resume-studio',
     },
@@ -460,195 +457,228 @@ function Dashboard() {
         logoutLoading={authLoading}
         logoutError={authError}
       />
-      <header className="workspace-nav">
-        <div className="workspace-nav__breadcrumb">
-          <span>Workspace</span>
-          <span aria-hidden="true">/</span>
-          <strong>Overview</strong>
-        </div>
-        <div className="workspace-nav__right">
-          <ToggleTheme />
-          {user && (
-            <button
-              className="workspace-logout"
-              type="button"
-              onClick={handleLogout}
-              disabled={authLoading}
-            >
-              {authLoading ? 'Signing out...' : 'Log out'}
-              <Icon name="arrow" size={16} />
-            </button>
-          )}
-        </div>
-      </header>
+      <Topbar
+        context="Overview"
+        onLogout={user ? handleLogout : undefined}
+        logoutLoading={authLoading}
+      />
       {authError && <p className="workspace-auth-error" role="alert">{authError}</p>}
 
       <div className="workspace-content">
-        <section className="workspace-dashboard workspace-dashboard--reference" id="overview" aria-labelledby="workspace-dashboard-title">
-          <div className="dashboard-overview__heading">
-            <div>
-              <p className="dashboard-overview__eyebrow">AI CAREER INTELLIGENCE</p>
+        <section className="workspace-dashboard workspace-dashboard--reference" id="overview" aria-label="Career readiness">
+          <div className="dashboard-overview__hero">
+            <div className="dashboard-overview__hero-copy">
+              <p className="dashboard-overview__eyebrow">AI career intelligence</p>
               <h1 id="workspace-dashboard-title">
-                Welcome back{user?.Fullname?.firstname ? `, ${user.Fullname.firstname}` : ''}
+                Welcome back
+                {user?.Fullname?.firstname
+                  ? <>
+                    <br />
+                    <span className="dashboard-overview__name">
+                      {`${user.Fullname.firstname}${user.Fullname.lastname ? ` ${user.Fullname.lastname}` : ''}`}
+                    </span>
+                  </>
+                  : ''}
               </h1>
-              <p>Pick up where you left off or start a new analysis.</p>
+              <p>
+                {latestReport
+                  ? <>Your latest report is for <strong>{latestReport.targetRole || getReportTitle(latestReport)}</strong>. Pick up where you left off or start a new analysis.</>
+                  : 'Pick up where you left off or start a new analysis.'}
+              </p>
+              <div className="dashboard-overview__hero-actions">
+                <a className="dashboard-overview__primary" href="#new-assessment">
+                  New analysis <Icon name="arrow" size={16} />
+                </a>
+                {latestReport && (
+                  <Link className="dashboard-overview__secondary" to={`/interview-report/report/${latestReport._id}`}>
+                    View full report
+                  </Link>
+                )}
+              </div>
             </div>
-            <a className="dashboard-overview__primary" href="#new-assessment">
-              New analysis <Icon name="arrow" size={16} />
-            </a>
+            <div className="dashboard-overview__hero-score">
+              <ScoreRing value={hasLatestScore ? latestScore : null} label="Readiness" />
+              {latestReport ? (
+                <Link
+                  className="dashboard-overview__orbit-badge dashboard-overview__orbit-badge--analysis"
+                  to={`/interview-report/report/${latestReport._id}`}
+                >
+                  <IconTile tone="coral" size="small">
+                    <Icon name="fileCheck" size={16} />
+                  </IconTile>
+                  <span>
+                    <strong>Resume analysis</strong>
+                    <small>{reportsLoading ? 'Loading report...' : hasLatestScore ? `${latestScore} / 100` : 'Report ready'}</small>
+                  </span>
+                </Link>
+              ) : (
+                <a
+                  className="dashboard-overview__orbit-badge dashboard-overview__orbit-badge--analysis"
+                  href="#new-assessment"
+                >
+                  <IconTile tone="coral" size="small">
+                    <Icon name="file" size={16} />
+                  </IconTile>
+                  <span>
+                    <strong>Resume analysis</strong>
+                    <small>Compare your resume to a role</small>
+                  </span>
+                </a>
+              )}
+              {libraryResources.generatedResumes.length > 0 ? (
+                <Link
+                  className="dashboard-overview__orbit-badge dashboard-overview__orbit-badge--resume"
+                  to="/ai-library"
+                >
+                  <IconTile tone="green" size="small">
+                    <Icon name="fileCheck" size={16} />
+                  </IconTile>
+                  <span>
+                    <strong>PDF ready</strong>
+                    <small>{formatReportDate(latestGeneratedResume.generatedAt || latestGeneratedResume.updatedAt || latestReport?.createdAt)}</small>
+                  </span>
+                </Link>
+              ) : (
+                <a
+                  className="dashboard-overview__orbit-badge dashboard-overview__orbit-badge--resume"
+                  href="#resume-studio"
+                >
+                  <IconTile tone="green" size="small">
+                    <Icon name="file" size={16} />
+                  </IconTile>
+                  <span>
+                    <strong>Resume builder</strong>
+                    <small>Build an ATS-friendly PDF</small>
+                  </span>
+                </a>
+              )}
+              {analyzedProjectCount > 0 ? (
+                <Link
+                  className="dashboard-overview__orbit-badge dashboard-overview__orbit-badge--project"
+                  to="/ai-library"
+                >
+                  <IconTile tone="indigo" size="small">
+                    <Icon name="skills" size={16} />
+                  </IconTile>
+                  <span>
+                    <strong>Project analysis</strong>
+                    <small>Code and live app</small>
+                  </span>
+                </Link>
+              ) : (
+                <a
+                  className="dashboard-overview__orbit-badge dashboard-overview__orbit-badge--project"
+                  href="#project-analyzer"
+                >
+                  <IconTile tone="indigo" size="small">
+                    <Icon name="skills" size={16} />
+                  </IconTile>
+                  <span>
+                    <strong>Project analysis</strong>
+                    <small>Code and live app</small>
+                  </span>
+                </a>
+              )}
+            </div>
           </div>
 
-          <div className="dashboard-overview__features" aria-label="Career tools">
+          <div className="dashboard-overview__features" aria-label="Features">
             <a className="workspace-dashboard__feature" href="#new-assessment">
-              <div className="workspace-dashboard__feature-icon" aria-hidden="true">
-                <Icon name="briefcase" size={21} />
-              </div>
-              <span>FEATURE 1 · AI RESUME ANALYSIS</span>
+              <IconTile tone="indigo" size="medium">
+                <Icon name="resumeAnalysis" size={21} />
+              </IconTile>
+              <span>AI resume analysis</span>
               <strong>Match your resume to a job</strong>
               <p>Readiness score, skill gaps, roadmap and interview questions.</p>
               <b>Analyze my resume <Icon name="arrow" size={15} /></b>
             </a>
             <a className="workspace-dashboard__feature" href="#project-analyzer">
-              <div className="workspace-dashboard__feature-icon" aria-hidden="true">
-                <Icon name="skills" size={21} />
-              </div>
-              <span>FEATURE 2 · AI PROJECT ANALYSIS</span>
+              <IconTile tone="coral" size="medium">
+                <Icon name="code" size={21} />
+              </IconTile>
+              <span>AI project analysis</span>
               <strong>Audit a repo and live app</strong>
               <p>Code quality, security, performance and UI/UX review.</p>
               <b>Analyze a project <Icon name="arrow" size={15} /></b>
             </a>
             <a className="workspace-dashboard__feature" href="#resume-studio">
-              <div className="workspace-dashboard__feature-icon" aria-hidden="true">
-                <Icon name="file" size={21} />
-              </div>
-              <span>FEATURE 3 · AI RESUME BUILDER</span>
+              <IconTile tone="green" size="medium">
+                <Icon name="resumeBuilder" size={21} />
+              </IconTile>
+              <span>AI resume builder</span>
               <strong>Turn insights into a resume</strong>
               <p>ATS-friendly content, live preview and PDF export.</p>
               <b>Build my resume <Icon name="arrow" size={15} /></b>
             </a>
           </div>
 
-          <div className="dashboard-overview__content">
-            <article className="dashboard-overview__readiness" aria-labelledby="dashboard-readiness-title">
-              <header className="dashboard-overview__section-heading">
-                <div>
-                  <span className="dashboard-overview__eyebrow">YOUR LATEST REPORT</span>
-                  <h2 id="dashboard-readiness-title">Latest career readiness</h2>
-                  {latestReport && (
-                    <p>
-                      {getReportTitle(latestReport)}
-                      {latestReport.targetRole && getReportTitle(latestReport) !== latestReport.targetRole
-                        ? ` · ${latestReport.targetRole}`
-                        : ''}
-                    </p>
-                  )}
-                </div>
-                {latestReport && (
-                  <Link to={`/interview-report/report/${latestReport._id}`}>
-                    View full report <Icon name="arrow" size={15} />
-                  </Link>
-                )}
-              </header>
+          {libraryError && <p className="workspace-dashboard__notice" role="status">{libraryError}</p>}
 
-              {reportsLoading ? (
-                <p className="dashboard-overview__empty" role="status">Loading your latest report...</p>
-              ) : latestReport ? (
-                <div className="dashboard-overview__readiness-body">
-                  <div
-                    className="dashboard-overview__score-ring"
-                    role="img"
-                    aria-label={`Career readiness score ${hasLatestScore ? latestScore : 'unavailable'} out of 100`}
-                    style={{ '--readiness-score': `${latestScorePercent}%` }}
-                  >
-                    <div>
-                      <strong>{hasLatestScore ? latestScore : '—'}</strong>
-                      <span>{latestReport.readiness?.levels || 'Readiness'}</span>
-                    </div>
-                  </div>
-                  <div className="dashboard-overview__dimensions">
-                    {readinessDimensions.length > 0 ? readinessDimensions.map((dimension) => (
-                      <div className="dashboard-overview__dimension" key={dimension.name}>
-                        <div>
-                          <span>{dimension.name}</span>
-                          <strong>{dimension.score}%</strong>
-                        </div>
-                        <div className="dashboard-overview__meter">
-                          <span style={{ width: `${Math.min(100, Math.max(0, dimension.score))}%` }} />
-                        </div>
-                      </div>
-                    )) : (
-                      <p className="dashboard-overview__empty">Score breakdown is not available for this report.</p>
-                    )}
-                  </div>
+          <div className="dashboard-overview__content">
+            <section className="dashboard-overview__activity" aria-labelledby="recent-activity-title">
+              <div className="dashboard-overview__section-heading">
+                <h2 id="recent-activity-title">Recent activity</h2>
+                <div className="dashboard-overview__activity-filters" role="group" aria-label="Filter activity">
+                  {['All', 'Analysis', 'Resumes'].map((filter) => (
+                    <button
+                      className={activityFilter === filter ? 'is-active' : ''}
+                      key={filter}
+                      type="button"
+                      aria-pressed={activityFilter === filter}
+                      onClick={() => setActivityFilter(filter)}
+                    >
+                      {filter}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {reportsLoading && libraryLoading ? (
+                <p className="dashboard-overview__empty" role="status">Loading recent activity...</p>
+              ) : filteredRecentActivities.length > 0 ? (
+                <div className="dashboard-overview__activity-list">
+                  {filteredRecentActivities.map((activity) => (
+                    <Link className="dashboard-overview__activity-row" key={activity.id} to={activity.to}>
+                      <span className={`dashboard-overview__activity-icon dashboard-overview__activity-icon--${activity.kind}`} aria-hidden="true">
+                        <Icon name={activity.icon} size={19} />
+                      </span>
+                      <span className="dashboard-overview__activity-copy">
+                        <strong>{activity.category}</strong>
+                        <small>{activity.title} · {formatReportDate(activity.date)}</small>
+                      </span>
+                      <b className={`dashboard-overview__activity-status dashboard-overview__activity-status--${activity.kind}`}>
+                        {activity.value}
+                      </b>
+                    </Link>
+                  ))}
                 </div>
               ) : (
-                <div className="dashboard-overview__empty">
-                  <p>Your readiness score will appear here after your first resume analysis.</p>
-                  <a href="#new-assessment">Analyze my resume <Icon name="arrow" size={15} /></a>
-                </div>
+                <p className="dashboard-overview__empty" role={reportsError ? 'alert' : 'status'}>
+                  {reportsError || (activityFilter === 'Resumes'
+                    ? 'Your generated resumes will appear here.'
+                    : 'No activity yet. Start with a resume analysis to see your progress here.')}
+                </p>
               )}
-            </article>
-
+            </section>
             <article className="dashboard-overview__next-steps" aria-labelledby="dashboard-next-steps-title">
               <header className="dashboard-overview__section-heading">
-                <div>
-                  <span className="dashboard-overview__eyebrow">A CLEAR PATH FORWARD</span>
-                  <h2 id="dashboard-next-steps-title">Recommended next steps</h2>
-                </div>
+                <h2 id="dashboard-next-steps-title">Next steps</h2>
               </header>
               <div className="dashboard-overview__step-list">
-                {recommendedSteps.map((step) => (
-                  <Link className="dashboard-overview__step" key={step.category} to={step.to}>
-                    <span>{step.category}</span>
+                {recommendedSteps.map((step, index) => (
+                  <Link className="dashboard-overview__step" key={step.title} to={step.to}>
+                    <span className="dashboard-overview__step-number">{index + 1}</span>
                     <strong>{step.title}</strong>
                     <small>{step.description}</small>
-                    <Icon name="arrow" size={15} />
                   </Link>
                 ))}
               </div>
             </article>
           </div>
-
-          {libraryError && <p className="workspace-dashboard__notice" role="status">{libraryError}</p>}
-
-          <section className="dashboard-overview__activity" aria-labelledby="recent-activity-title">
-            <div className="dashboard-overview__section-heading">
-              <div>
-                <span className="dashboard-overview__eyebrow">YOUR WORKSPACE</span>
-                <h2 id="recent-activity-title">Recent activity</h2>
-              </div>
-              <Link to="/interviewAllreport">All reports <Icon name="arrow" size={15} /></Link>
-            </div>
-            {reportsLoading && libraryLoading ? (
-              <p className="dashboard-overview__empty" role="status">Loading recent activity...</p>
-            ) : recentActivities.length > 0 ? (
-              <div className="dashboard-overview__activity-list">
-                {recentActivities.map((activity) => (
-                  <Link className="dashboard-overview__activity-row" key={activity.id} to={activity.to}>
-                    <span className="dashboard-overview__activity-icon" aria-hidden="true">
-                      <Icon name={activity.icon} size={19} />
-                    </span>
-                    <span className="dashboard-overview__activity-copy">
-                      <strong>{activity.category}</strong>
-                      <small>{activity.title}</small>
-                    </span>
-                    <time dateTime={activity.date || undefined}>{formatReportDate(activity.date)}</time>
-                    <b>{activity.value}</b>
-                    <Icon name="arrow" size={16} />
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <p className="dashboard-overview__empty" role={reportsError ? 'alert' : 'status'}>
-                {reportsError || 'No activity yet. Start with a resume analysis to see your progress here.'}
-              </p>
-            )}
-          </section>
         </section>
 
-        <section className="workspace-hero" id="new-assessment" aria-labelledby="workspace-title">
+        <section className="workspace-hero" id="new-assessment" aria-label="New assessment">
           <p className="workspace-eyebrow">
-            NEW ASSESSMENT
+            New assessment
           </p>
           <h1 id="workspace-title">
             Measure yourself against the role.
@@ -658,30 +688,31 @@ function Dashboard() {
           </p>
         </section>
 
-        <section className="analysis-panel" aria-label="Career analysis details">
+        <section className="analysis-panel" aria-label="New assessment">
           <div className="analysis-field">
             <div className="analysis-field__heading">
-              <label htmlFor="job-description">Job Description</label>
               <span>01</span>
+              <label htmlFor="job-description">Job description</label>
             </div>
-            <p id="job-description-help">
+            <p className="dashboard-reference-sr-only" id="job-description-help">
               Paste the job description for the role you&apos;re targeting.
             </p>
             <textarea
-            onChange={(e)=>setJobDescription(e.target.value)}
+              onChange={(e) => setJobDescription(e.target.value)}
               id="job-description"
               aria-describedby="job-description-help"
               placeholder="Paste the job responsibilities, required skills, qualifications, and experience..."
               rows={5}
             />
+            <span className="analysis-field__count" aria-hidden="true">{jobDescription.length} characters</span>
           </div>
 
           <div className="analysis-field analysis-field--personal">
             <div className="analysis-field__heading">
-              <label htmlFor="self-description">Tell us about yourself</label>
               <span>02</span>
+              <label htmlFor="self-description">Tell us about yourself</label>
             </div>
-            <p id="self-description-help">
+            <p className="dashboard-reference-sr-only" id="self-description-help">
               Describe your experience, technical strengths, projects, and career goals.
             </p>
             <textarea
@@ -691,29 +722,25 @@ function Dashboard() {
               placeholder="Example: I'm a full-stack developer familiar with React, Node.js, Express, and MongoDB. I've built projects involving REST APIs, authentication, and real-time communication..."
               rows={5}
             />
+            <span className="analysis-field__count" aria-hidden="true">{selfDescription.length} characters</span>
           </div>
 
           <div className="analysis-field analysis-field--resume">
             <div className={`analysis-field__heading resume-heading${selectedResumeFile ? ' resume-heading--selected' : ''}`}>
+              <span>03</span>
               <div>
-                <span className="resume-heading__eyebrow">Resume</span>
-                <h2>03 — Your document</h2>
+                <h2>Upload your resume</h2>
+                <p>PDF format only</p>
               </div>
               {selectedResumeFile && (
                 <Icon name="checkCircle" size={22} />
               )}
             </div>
-            <div className={`resume-dropzone${selectedResumeFile ? ' resume-dropzone--selected' : ''}`}>
+            <div className={`resume-dropzone${selectedResumeFile ? ' resume-dropzone--selected' : ''}${uploadError ? ' resume-dropzone--error' : ''}`}>
               {!selectedResumeFile && (
-                <>
-              <span className="resume-dropzone__icon">
-                <Icon name="file" size={22} />
-              </span>
-              <div className="resume-dropzone__copy">
-                <h2>Upload your resume</h2>
-                <p>Add your resume in PDF format.</p>
-              </div>
-                </>
+                <span className="resume-dropzone__icon">
+                  <Icon name="upload" size={21} />
+                </span>
               )}
               <input
                 ref={resumeInputRef}
@@ -790,7 +817,6 @@ function Dashboard() {
                     <Icon name="upload" size={16} />
                     Choose PDF
                   </button>
-                  <span className="resume-format">PDF format</span>
                 </>
               )}
             </div>
@@ -898,15 +924,15 @@ function Dashboard() {
               <h2 id="project-studio-title">Analyze resume projects</h2>
               <p>Select a saved resume report to review its GitHub repositories and deployed projects.</p>
             </div>
-            <button
-              className="workspace-project-studio__select"
-              type="button"
-              onClick={() => setIsProjectReportDialogOpen(true)}
-              disabled={reportsLoading || savedReports.length === 0}
-            >
-              {selectedProjectReport ? 'Change resume' : 'Select resume'}
-              <Icon name="arrow" size={16} />
-            </button>
+            {savedReports.length > 3 && (
+              <button
+                className="workspace-project-studio__select"
+                type="button"
+                onClick={() => setIsProjectReportDialogOpen(true)}
+              >
+                All reports <Icon name="arrow" size={16} />
+              </button>
+            )}
           </div>
           {landingProjectRequest && (
             <p className="workspace-resume-studio__status" role="status">
@@ -917,30 +943,55 @@ function Dashboard() {
             </p>
           )}
 
+          {!reportsLoading && !reportsError && savedReports.length > 0 && (
+            <div className="workspace-project-studio__report-options">
+              <div role="group" aria-label="Choose a resume report">
+                {savedReports.slice(0, 3).map((report) => {
+                  const reportId = String(report._id || '')
+                  const isSelected = reportId === selectedProjectReportId
+
+                  return (
+                    <button
+                      className={isSelected ? 'is-selected' : ''}
+                      key={reportId}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        if (reportId === selectedProjectReportId) return
+                        setSelectedProjectReportId(reportId)
+                        setProjectDiscoveryRequest((request) => ({ ...request, reportId: '' }))
+                      }}
+                    >
+                      {report.targetRole || getReportTitle(report)}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           {reportsLoading ? (
             <p className="workspace-resume-studio__status" role="status">Loading saved resumes...</p>
           ) : reportsError ? (
             <p className="workspace-resume-studio__error" role="alert">{reportsError}</p>
           ) : selectedProjectReport ? (
-            <div className="workspace-project-studio__content">
-              <div className="workspace-project-studio__selected">
-                <div>
-                  <span>SELECTED RESUME</span>
-                  <h3>{getReportTitle(selectedProjectReport)}</h3>
-                  {selectedProjectReport.targetRole && <p>Target role: {selectedProjectReport.targetRole}</p>}
-                  {selectedProjectReport.resumeTitle && <p>Resume title: {selectedProjectReport.resumeTitle}</p>}
-                  <p>Report ID: <code>{selectedProjectReportId}</code></p>
-                </div>
-                <button type="button" onClick={() => setIsProjectReportDialogOpen(true)}>Choose another</button>
-              </div>
-              <ProjectAnalysisSection key={selectedProjectReportId} reportId={selectedProjectReportId} />
+            <div className="workspace-project-studio__content" id="project-analysis-content">
+              {projectDiscoveryRequest.requestId > 0 && projectDiscoveryRequest.reportId === selectedProjectReportId ? (
+                <ProjectAnalysisSection
+                  key={selectedProjectReportId}
+                  reportId={selectedProjectReportId}
+                  discoveryRequest={projectDiscoveryRequest}
+                  onDiscoveryComplete={setProjectDiscoveryPending}
+                />
+              ) : (
+                <p className="workspace-project-studio__empty" role="status">
+                  <strong>{getReportTitle(selectedProjectReport)}</strong>
+                  <span> selected. Ready for project analysis.</span>
+                </p>
+              )}
             </div>
           ) : savedReports.length > 0 ? (
-            <div className="workspace-project-studio__empty">
-              <h3>Choose a saved resume to begin</h3>
-              <p>The report title and ID identify which saved resume the analysis should use.</p>
-              <button type="button" onClick={() => setIsProjectReportDialogOpen(true)}>Choose resume</button>
-            </div>
+            <p className="workspace-project-studio__empty" role="status">Choose a saved resume to begin.</p>
           ) : (
             <div className="workspace-project-studio__empty">
               <h3>No saved resumes yet</h3>
@@ -948,31 +999,62 @@ function Dashboard() {
               <a href="#job-description">Create an interview report</a>
             </div>
           )}
+          {!reportsLoading && !reportsError && savedReports.length > 0 && (
+            <div className="workspace-project-studio__actions">
+              <button
+                className="workspace-project-studio__analyze"
+                type="button"
+                disabled={projectDiscoveryPending || hasAnalyzedSelectedProjectReport}
+                aria-busy={projectDiscoveryPending}
+                onClick={() => {
+                  const reportId = selectedProjectReportId || String(savedReports[0]?._id || '')
+                  if (!reportId) return
+                  setSelectedProjectReportId(reportId)
+                  setProjectDiscoveryPending(true)
+                  setProjectDiscoveryRequest((request) => ({
+                    reportId,
+                    requestId: request.requestId + 1,
+                  }))
+                }}
+              >
+                {projectDiscoveryPending ? 'Analyzing projects...' : 'Analyze selected resume'}
+                {!projectDiscoveryPending && <Icon name="arrow" size={15} />}
+              </button>
+            </div>
+          )}
         </section>
 
-        <section className="benefits" aria-label="What your analysis covers">
-          <article className="benefit">
+        <section className="benefits" aria-label="What you get">
+          <article className="benefit benefit--alignment">
             <span className="benefit__icon"><Icon name="alignment" /></span>
             <div>
-              <h2>Role Alignment</h2>
+              <span className="benefit__step">Step 01</span>
+              <h2>Role alignment</h2>
               <p>Understand how your experience relates to the role.</p>
             </div>
           </article>
-          <article className="benefit">
+          <article className="benefit benefit--skills">
             <span className="benefit__icon"><Icon name="skills" /></span>
             <div>
-              <h2>Skill Gap Analysis</h2>
+              <span className="benefit__step">Step 02</span>
+              <h2>Skill gap analysis</h2>
               <p>Identify skills that need further development.</p>
             </div>
           </article>
-          <article className="benefit">
+          <article className="benefit benefit--roadmap">
             <span className="benefit__icon"><Icon name="roadmap" /></span>
             <div>
-              <h2>Preparation Roadmap</h2>
+              <span className="benefit__step">Step 03</span>
+              <h2>Preparation roadmap</h2>
               <p>Organize what to learn and practice next.</p>
             </div>
           </article>
         </section>
+
+        <footer className="workspace-dashboard-footer">
+          <span>Joblystics · AI career intelligence</span>
+          <a href="#overview">Back to top <span aria-hidden="true">↑</span></a>
+        </footer>
       </div>
       {isResumeReportDialogOpen && (
         <div
@@ -1099,7 +1181,13 @@ function Dashboard() {
                       role="option"
                       aria-selected={reportId === selectedProjectReportId}
                       onClick={() => {
+                        if (reportId === selectedProjectReportId) {
+                          setProjectReportSearch('')
+                          setIsProjectReportDialogOpen(false)
+                          return
+                        }
                         setSelectedProjectReportId(reportId)
+                        setProjectDiscoveryRequest((request) => ({ ...request, reportId: '' }))
                         setProjectReportSearch('')
                         setIsProjectReportDialogOpen(false)
                       }}

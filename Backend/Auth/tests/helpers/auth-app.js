@@ -17,7 +17,8 @@ export const mocks = {
 export const googleProfile = {
   id: 'google-123',
   emails: [{value: 'google@example.com'}],
-  name: {givenName: 'Google', familyName: 'User'}
+  name: {givenName: 'Google', familyName: 'User'},
+  photos: [{value: 'https://example.com/google-profile.png'}]
 }
 
 process.env.JWT_SECRET = 'test-secret'

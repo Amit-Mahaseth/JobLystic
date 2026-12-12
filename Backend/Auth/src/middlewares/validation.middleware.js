@@ -46,8 +46,19 @@ export const updateValidationRule = [
     .withMessage("Password must be at least 6 characters long"),
   body("profileImage")
     .optional({ checkFalsy: true })
-    .isURL()
-    .withMessage("Profile image must be a valid URL"),
+    .custom((value) => {
+      if (typeof value !== 'string') return false
+      if (/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value)) {
+        return value.length <= 3 * 1024 * 1024
+      }
+      try {
+        const url = new URL(value)
+        return ['http:', 'https:'].includes(url.protocol)
+      } catch {
+        return false
+      }
+    })
+    .withMessage("Profile image must be a valid image URL or uploaded image"),
   validate
 ]
 

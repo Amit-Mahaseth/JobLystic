@@ -43,7 +43,7 @@ const AuthSchema = new mongoose.Schema({
   },
   profileImage: {
     type: String,
-    default: "https://www.vecteezy.com/free-vector/default-profile-picture"
+    default: ''
   }
 }, {
   timestamps: true

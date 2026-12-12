@@ -1,0 +1,35 @@
+:root,
+[data-theme="light"] {
+  --jl-bg: #f8f7fe;
+  --jl-card: #ffffff;
+  --jl-soft: #f6f5fe;
+  --jl-line: #e6e3f8;
+  --jl-ink: #1b1445;
+  --jl-muted: #5b5878;
+  --jl-indigo: #5233e8;
+  --jl-indigo-bg: #eeeaFF;
+  --jl-coral: #b23b1c;
+  --jl-coral-bg: #fff0eb;
+  --jl-teal: #0f6e49;
+  --jl-teal-bg: #e6f7ef;
+  --jl-hero: #5636e8;
+  --jl-font-display: "Bricolage Grotesque", "Segoe UI", sans-serif;
+  --jl-font-body: "Plus Jakarta Sans", "Segoe UI", sans-serif;
+}
+
+html[data-theme="dark"],
+[data-theme="dark"] {
+  --jl-bg: #100e22;
+  --jl-card: #1a1734;
+  --jl-soft: #221e42;
+  --jl-line: #332e59;
+  --jl-ink: #f2f0ff;
+  --jl-muted: #ada9cd;
+  --jl-indigo: #bcafff;
+  --jl-indigo-bg: #2e2763;
+  --jl-coral: #ffa48c;
+  --jl-coral-bg: #47251f;
+  --jl-teal: #74ddb0;
+  --jl-teal-bg: #143a2c;
+  --jl-hero: #402ab8;
+}

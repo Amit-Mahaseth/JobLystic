@@ -3,13 +3,16 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import BrandLogo from '../../../components/BrandLogo.jsx'
 import WorkspaceNavigation from '../../../components/WorkspaceNavigation.jsx'
-import ToggleTheme from '../../../components/ToggleTheme/ToggleTheme.jsx'
+import Topbar from '../../../components/design-system/Topbar.jsx'
+import IconTile from '../../../components/design-system/IconTile.jsx'
+import ScoreRing from '../../../components/design-system/ScoreRing.jsx'
 import { useTheme } from '../../../contexts/themeContext.js'
 import InterviewReportDetails from '../components/InterviewReportDetails.jsx'
 import AiGeneratedResumeSection from '../components/AiGeneratedResumeSection.jsx'
 import ReportMetadataEditor from '../components/ReportMetadataEditor.jsx'
 import { UseAiReport } from '../hook/UseAiReport.js'
 import '../../../styles/visual-system.scss'
+import '../styles/report-detail-redesign.scss'
 
 const companyLabels = {
   'service-based': 'Service-based',
@@ -38,6 +41,7 @@ function Icon({ name, size = 18 }) {
     chat: <><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z" /></>,
     file: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6M8 13h8m-8 4h8" /></>,
     check: <><path d="m5 12 4 4L19 6" /></>,
+    calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18m-13 4h2m4 0h2m-8 4h2" /></>,
   }
 
   return (
@@ -66,6 +70,22 @@ const reportSections = [
   { slug: 'behavioral', label: 'Behavioral questions' },
 ]
 
+function ReportTitle({ report }) {
+  const title = String(report.reportTitle || report.targetRole || 'Your Interview Analysis')
+  const role = String(report.targetRole || '').trim()
+  const roleIndex = role ? title.indexOf(role) : -1
+
+  if (roleIndex < 0) return title
+
+  return (
+    <>
+      {title.slice(0, roleIndex)}
+      <span>{role}</span>
+      {title.slice(roleIndex + role.length)}
+    </>
+  )
+}
+
 /**
  * Overview component rendering the high-level report dashboard cards, scores, and section preview widgets.
  *
@@ -79,17 +99,12 @@ function OverviewPage({ report, reportPath }) {
     <>
       <section className="ir-overview-score ir-card">
         <div className="ir-overview-score__main">
-          <div
-            className="ir-score-ring"
-            role="img"
-            aria-label={`Readiness score: ${report.readiness.OverallScore} out of 100`}
-            style={{ '--score': `${report.readiness.OverallScore}%` }}
-          >
-            <div className="ir-score-ring__inner">
-              <strong>{report.readiness.OverallScore}</strong>
-              <span>out of 100</span>
-            </div>
-          </div>
+          <ScoreRing
+            value={report.readiness.OverallScore}
+            label="Readiness"
+            size={170}
+            caption="out of 100"
+          />
           <div>
             <span className="ir-level-badge">{report.readiness.levels}</span>
             <h2>Overall readiness</h2>
@@ -99,10 +114,12 @@ function OverviewPage({ report, reportPath }) {
         </div>
         <div className="ir-overview-summary">
           <div>
+            <IconTile tone="green" size="small"><Icon name="check" /></IconTile>
             <h3>Strengths</h3>
             <ul>{report.readiness.strengths.slice(0, 2).map((item) => <li key={item}>{item}</li>)}</ul>
           </div>
           <div>
+            <IconTile tone="coral" size="small"><Icon name="target" /></IconTile>
             <h3>Priority areas</h3>
             <ul>{report.readiness.priorityAreas.slice(0, 2).map((item) => <li key={item}>{item}</li>)}</ul>
           </div>
@@ -112,7 +129,7 @@ function OverviewPage({ report, reportPath }) {
       <div className="ir-overview-grid">
         <section className="ir-card ir-overview-card">
           <div className="ir-overview-card__heading">
-            <span className="ir-section-icon"><Icon name="building" /></span>
+            <IconTile tone="indigo" size="small"><Icon name="building" /></IconTile>
             <div><h2>Company readiness</h2><p>Readiness signals across company environments.</p></div>
           </div>
           <div className="ir-preview-list">
@@ -132,7 +149,7 @@ function OverviewPage({ report, reportPath }) {
 
         <section className="ir-card ir-overview-card">
           <div className="ir-overview-card__heading">
-            <span className="ir-section-icon"><Icon name="chart" /></span>
+            <IconTile tone="coral" size="small"><Icon name="chart" /></IconTile>
             <div><h2>Skill gap analysis</h2><p>Review the gaps identified for this role.</p></div>
           </div>
           <div className="ir-preview-list">
@@ -148,7 +165,7 @@ function OverviewPage({ report, reportPath }) {
 
         <section className="ir-card ir-overview-card ir-overview-roadmap">
           <div className="ir-overview-card__heading">
-            <span className="ir-section-icon"><Icon name="route" /></span>
+            <IconTile tone="green" size="small"><Icon name="route" /></IconTile>
             <div><h2>Preparation roadmap</h2><p>A short preview of suggested next steps.</p></div>
           </div>
           <div className="ir-roadmap-preview">
@@ -164,17 +181,17 @@ function OverviewPage({ report, reportPath }) {
 
       <div className="ir-overview-question-links">
         <Link className="ir-question-link" to={`${reportPath}/technical`}>
-          <span className="ir-section-icon"><Icon name="code" /></span>
+          <IconTile tone="indigo" size="small"><Icon name="code" /></IconTile>
           <span><strong>Technical interview questions</strong><small>{report.technicalQuestions.length} prompts and answer guides</small></span>
           <b aria-hidden="true">→</b>
         </Link>
         <Link className="ir-question-link" to={`${reportPath}/behavioral`}>
-          <span className="ir-section-icon"><Icon name="chat" /></span>
+          <IconTile tone="coral" size="small"><Icon name="chat" /></IconTile>
           <span><strong>Behavioral interview questions</strong><small>{report.behavioralQuestions.length} prompts and answer guides</small></span>
           <b aria-hidden="true">→</b>
         </Link>
         <Link className="ir-question-link ir-resume-overview-link" to={`${reportPath}/ai-resume`}>
-          <span className="ir-section-icon"><Icon name="file" /></span>
+          <IconTile tone="green" size="small"><Icon name="file" /></IconTile>
           <span><strong>Create a tailored resume</strong><small>Generate and download a resume PDF</small></span>
           <b aria-hidden="true">→</b>
         </Link>
@@ -208,7 +225,7 @@ function InterviewReport() {
 
   if (loading && (!report || (reportId && report._id !== reportId))) {
     return (
-      <main className="ir-page" data-theme={theme}>
+      <main className="ir-page report-detail-page" data-theme={theme}>
         <WorkspaceNavigation active="reports" />
         <div className="ir-container">
           <p className="ir-empty-state" role="status">Loading report…</p>
@@ -218,7 +235,7 @@ function InterviewReport() {
   }
   if (!report) {
     return (
-      <main className="ir-page" data-theme={theme}>
+      <main className="ir-page report-detail-page" data-theme={theme}>
         <WorkspaceNavigation active="reports" />
         <div className="ir-container">
           <p className="ir-empty-state" role="status">Report not found.</p>
@@ -228,41 +245,25 @@ function InterviewReport() {
   }
 
   return (
-    <main className="ir-page" data-theme={theme}>
+    <main className="ir-page report-detail-page" data-theme={theme}>
       <WorkspaceNavigation active="reports" />
-      <header className="ir-topbar">
-        <div className="ir-topbar-context">
-          <Link to="/interviewAllreport">Reports</Link>
-          <span aria-hidden="true">/</span>
-          <strong>{report.reportTitle || report.targetRole || 'Assessment report'}</strong>
-        </div>
-        <div className="ir-topbar-tools">
-          <nav className="ir-topbar-nav" aria-label="Report sections">
-            <Link className={!section ? 'is-active' : ''} to={reportPath}>Overview</Link>
-            {reportSections.map((entry) => (
-              <Link
-                className={section === entry.slug ? 'is-active' : ''}
-                key={entry.slug}
-                to={`${reportPath}/${entry.slug}`}
-              >
-                {entry.label}
-              </Link>
-            ))}
-          </nav>
-          <ToggleTheme />
-        </div>
-      </header>
+      <Topbar
+        contextPrefix="Reports"
+        context={report.reportTitle || report.targetRole || 'Assessment report'}
+      />
 
       <div className="ir-container">
-        <div className="ir-breadcrumbs">
-          <Link to={reportPath}>Report overview</Link>
-          {activeSection && <><span aria-hidden="true">/</span><span>{activeSection.label}</span></>}
-          {item && <><span aria-hidden="true">/</span><strong>{pageTitle}</strong></>}
-        </div>
+        {section && (
+          <div className="ir-breadcrumbs">
+            <Link to={reportPath}>Report overview</Link>
+            {activeSection && <><span aria-hidden="true">/</span><span>{activeSection.label}</span></>}
+            {item && <><span aria-hidden="true">/</span><strong>{pageTitle}</strong></>}
+          </div>
+        )}
         <section className="ir-report-header ir-report-header--compact">
           <div>
             <p className="ir-report-kicker"><Icon name="spark" size={15} /> {section ? 'REPORT DETAILS' : 'REPORT OVERVIEW'}</p>
-            <h1>{section ? pageTitle : report.reportTitle || 'Your Interview Analysis'}</h1>
+            <h1>{section ? pageTitle : <ReportTitle report={report} />}</h1>
             <p className="ir-report-subtitle">
               {section
                 ? `Explore ${pageTitle.toLowerCase()} with focused details and practical context.`
@@ -282,10 +283,26 @@ function InterviewReport() {
             )}
           </div>
           {!section && <div className="ir-report-date">
-            <span>REPORT DATE</span>
-            <strong>{report.createdAt ? new Date(report.createdAt).toLocaleDateString() : 'Date unavailable'}</strong>
+            <IconTile tone="indigo" size="small"><Icon name="calendar" /></IconTile>
+            <span>
+              <small>REPORT DATE</small>
+              <strong>{report.createdAt ? new Date(report.createdAt).toLocaleDateString() : 'Date unavailable'}</strong>
+            </span>
           </div>}
         </section>
+        <nav className="report-detail-nav" aria-label="Report sections">
+          <Link className={!section ? 'is-active' : ''} to={reportPath} aria-current={!section ? 'page' : undefined}>Overview</Link>
+          {reportSections.map((entry) => (
+            <Link
+              className={section === entry.slug ? 'is-active' : ''}
+              key={entry.slug}
+              to={`${reportPath}/${entry.slug}`}
+              aria-current={section === entry.slug ? 'page' : undefined}
+            >
+              {entry.label}
+            </Link>
+          ))}
+        </nav>
         {section && <div className="ir-back-link"><Link to="/interview-report">← Back to report overview</Link></div>}
         {section === 'ai-resume' ? (
           <AiGeneratedResumeSection

@@ -14,6 +14,8 @@ const authCookieOptions = {
   path: '/'
 }
 
+const LEGACY_DEFAULT_PROFILE_IMAGE = 'https://www.vecteezy.com/free-vector/default-profile-picture'
+
 /**
  * Registers a new user with email and hashed password, issues a JWT auth cookie.
  *
@@ -43,7 +45,8 @@ export async function RegisterUser(req, res) {
     const token = JWT.sign({
       id: newuser._id,
       email,
-      Fullname: { firstname, lastname }
+      Fullname: { firstname, lastname },
+      profileImage: newuser.profileImage
     }, Config.JWT_SECRET)
 
     await PublishToQueue('user_registered', {
@@ -100,7 +103,8 @@ export async function LoginUser(req, res) {
       Fullname: {
         firstname: isUserValid.Fullname.firstname,
         lastname: isUserValid.Fullname.lastname
-      }
+      },
+      profileImage: isUserValid.profileImage
     }, Config.JWT_SECRET)
 
     await PublishToQueue('user_logged_in', {
@@ -180,13 +184,23 @@ export async function GoogleAuthCallback(req, res) {
     })
 
     if (isUserExist) {
+      const googleProfileImage = user.photos?.[0]?.value
+      if (
+        googleProfileImage
+        && (!isUserExist.profileImage || isUserExist.profileImage === LEGACY_DEFAULT_PROFILE_IMAGE)
+      ) {
+        isUserExist.profileImage = googleProfileImage
+        await isUserExist.save()
+      }
+
       const token = JWT.sign({
         id: isUserExist._id,
         email: isUserExist.email,
         Fullname: {
           firstname: isUserExist.Fullname.firstname,
           lastname: isUserExist.Fullname.lastname
-        }
+        },
+        profileImage: isUserExist.profileImage
       }, Config.JWT_SECRET, {
         expiresIn: '1d'
       })
@@ -218,7 +232,8 @@ export async function GoogleAuthCallback(req, res) {
       Fullname: {
         firstname: newUser.Fullname.firstname,
         lastname: newUser.Fullname.lastname
-      }
+      },
+      profileImage: newUser.profileImage
     }, Config.JWT_SECRET, {
       expiresIn: '1d'
     })
@@ -327,7 +342,8 @@ export async function UpdateUser(req, res) {
     const token = JWT.sign({
       id: user._id,
       email: user.email,
-      Fullname: user.Fullname
+      Fullname: user.Fullname,
+      profileImage: user.profileImage
     }, Config.JWT_SECRET)
 
     res.cookie("token", token, authCookieOptions)

@@ -57,4 +57,10 @@
   .ba-file{text-align:left;margin-bottom:18px}
   .ba-bars>div{grid-template-columns:110px 1fr}
 }
+@media (max-width:620px){
+  .ba-stage{display:grid;gap:12px;min-height:0;padding:16px;cursor:default}
+  .ba-layer{position:relative;inset:auto;clip-path:none!important}
+  .ba-sheet{height:auto;gap:24px;padding:20px;border-radius:18px}
+  .ba-line,.ba-hud{display:none}
+}
 @media (prefers-reduced-motion:reduce){.ba-knob::after{animation:none}.ba-stage[data-hot="1"] .ba-stamp{animation:none;transform:rotate(-6deg);opacity:1}}

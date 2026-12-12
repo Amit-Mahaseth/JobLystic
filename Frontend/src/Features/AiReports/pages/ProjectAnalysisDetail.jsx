@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import WorkspaceNavigation from '../../../components/WorkspaceNavigation.jsx'
-import ToggleTheme from '../../../components/ToggleTheme/ToggleTheme.jsx'
+import Topbar from '../../../components/design-system/Topbar.jsx'
 import { useTheme } from '../../../contexts/themeContext.js'
 import { GetProjectAnalysisById } from '../Services/report.api.js'
 import '../styles/interview.report.scss'
 import '../styles/ai-library.scss'
 import '../../../styles/visual-system.scss'
+import '../styles/project-audit-redesign.scss'
 
 const isValidObjectId = (value) => /^[a-f\d]{24}$/i.test(value || '')
 
@@ -112,7 +113,7 @@ const hasScore = (value) => typeof value === 'number' && Number.isFinite(value)
 
 function HighlightCard({ icon, label, value, detail, progress, href }) {
   return (
-    <article className="ai-project-detail__stat-card">
+    <article className={`ai-project-detail__stat-card${href ? ' ai-project-detail__stat-card--link' : ''}`}>
       <SectionIcon title={icon} />
       <span className="ai-project-detail__stat-label">{label}</span>
       <strong className="ai-project-detail__stat-value">{value}</strong>
@@ -438,7 +439,7 @@ export default function ProjectAnalysisDetail() {
   const { projectId = '' } = useParams()
   const { theme } = useTheme()
   const [requestState, setRequestState] = useState(null)
-  const [activeTab, setActiveTab] = useState('overview')
+  const [activeTab, setActiveTab] = useState('deployment')
   const [retry, setRetry] = useState(0)
   const panelRef = useRef(null)
 
@@ -538,17 +539,15 @@ export default function ProjectAnalysisDetail() {
   return (
     <main className="ir-page ai-library-page ai-project-detail-page" data-theme={theme}>
       <WorkspaceNavigation active="library" />
-      <header className="ir-topbar">
-        <div className="ir-topbar-context">
-          <Link to="/ai-library">AI library</Link>
-          <span aria-hidden="true">/</span>
-          <strong>{projectName}</strong>
-        </div>
-        <div className="ir-topbar-actions">
-          <Link className="ir-home-link" to="/dashboard#new-assessment">New assessment <span aria-hidden="true">→</span></Link>
-          <ToggleTheme />
-        </div>
-      </header>
+      <Topbar
+        contextPrefix="AI library"
+        context={projectName}
+        actions={
+          <Link className="jl-topbar__new" to="/dashboard#new-assessment">
+            New assessment <span aria-hidden="true">→</span>
+          </Link>
+        }
+      />
 
       <div className="ir-container">
         <div className="ai-project-detail__back">

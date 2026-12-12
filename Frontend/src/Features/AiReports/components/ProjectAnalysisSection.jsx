@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { UseAiReport } from '../hook/UseAiReport.js'
 import '../styles/project-analysis.scss'
 
@@ -142,7 +142,7 @@ export function ProjectResult({ project, availableProject, actions }) {
 	)
 }
 
-export default function ProjectAnalysisSection({ reportId }) {
+export default function ProjectAnalysisSection({ reportId, discoveryRequest, onDiscoveryComplete }) {
 	const {
 		AnalysisProject,
 		HandleGetAvailableProjects,
@@ -154,6 +154,7 @@ export default function ProjectAnalysisSection({ reportId }) {
 	const [discoveringReportId, setDiscoveringReportId] = useState(null)
 	const [analyzingKey, setAnalyzingKey] = useState('')
 	const [errorState, setErrorState] = useState({ reportId: null, message: '' })
+	const processedDiscoveryRequest = useRef(0)
 	const availableProjects = discovery.reportId === reportId ? discovery.projects : []
 	const hasDiscoveredProjects = discovery.reportId === reportId
 	const discovering = discoveringReportId === reportId
@@ -180,21 +181,39 @@ export default function ProjectAnalysisSection({ reportId }) {
 		}
 	}, [HandleGetProjectAnalysis, reportId])
 
-	const handleFindProjects = async () => {
+	const handleFindProjects = useCallback(async () => {
+		if (discoveringReportId === reportId) return
+
 		setDiscoveringReportId(reportId)
-		setError('')
+		setErrorState({ reportId, message: '' })
 
 		try {
 			const result = await HandleGetAvailableProjects(reportId)
 			if (result?.success) {
 				setDiscovery({ reportId, projects: result.projects || [] })
 			} else {
-				setError(result?.message || 'Projects could not be found. Please try again.')
+				setErrorState({
+					reportId,
+					message: result?.message || 'Projects could not be found. Please try again.',
+				})
 			}
 		} finally {
 			setDiscoveringReportId(null)
+			onDiscoveryComplete?.(false)
 		}
-	}
+	}, [HandleGetAvailableProjects, discoveringReportId, onDiscoveryComplete, reportId])
+
+	useEffect(() => {
+		if (
+			discoveryRequest?.reportId !== reportId
+			|| discoveryRequest.requestId <= processedDiscoveryRequest.current
+		) {
+			return
+		}
+
+		processedDiscoveryRequest.current = discoveryRequest.requestId
+		void handleFindProjects()
+	}, [discoveryRequest, handleFindProjects, reportId])
 
 	const handleAnalyzeProject = async (project, source) => {
 		const key = `${reportId}:${project.name}:${source}`

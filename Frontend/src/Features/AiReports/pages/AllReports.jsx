@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTheme } from '../../../contexts/themeContext.js'
 import WorkspaceNavigation from '../../../components/WorkspaceNavigation.jsx'
-import ToggleTheme from '../../../components/ToggleTheme/ToggleTheme.jsx'
+import Topbar from '../../../components/design-system/Topbar.jsx'
+import StatCard from '../../../components/design-system/StatCard.jsx'
+import ReportCard from '../../../components/design-system/ReportCard.jsx'
 import { UseAiReport } from '../hook/UseAiReport.js'
 import '../styles/interview.report.scss'
 import '../styles/all-reports.scss'
@@ -41,6 +43,16 @@ export default function AllReports() {
   const [page, setPage] = useState(Math.max(1, Number(searchParams.get('page')) || 1))
   const [pageSize, setPageSize] = useState(Number(searchParams.get('size')) || 10)
   const reportItems = useMemo(() => reports || [], [reports])
+  const reportMetrics = useMemo(() => {
+    const scores = reportItems
+      .map((report) => Number(report.readiness?.OverallScore))
+      .filter((score) => Number.isFinite(score))
+    return {
+      saved: reportItems.length,
+      best: scores.length ? Math.max(...scores) : 0,
+      average: scores.length ? Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length) : 0,
+    }
+  }, [reportItems])
   const searching = search !== debouncedSearch
 
   useEffect(() => {
@@ -111,17 +123,14 @@ export default function AllReports() {
   return (
     <main className="ir-page ir-all-reports-page" data-theme={theme}>
       <WorkspaceNavigation active="reports" />
-      <header className="ir-topbar">
-        <div className="ir-topbar-context">
-          <span>Library</span>
-          <span aria-hidden="true">/</span>
-          <strong>All reports</strong>
-        </div>
-        <div className="ir-topbar-actions">
-          <Link className="ir-home-link" to="/dashboard#new-assessment">New assessment <span aria-hidden="true">→</span></Link>
-          <ToggleTheme />
-        </div>
-      </header>
+      <Topbar
+        context="All reports"
+        actions={
+          <Link className="jl-topbar__new" to="/dashboard#new-assessment">
+            New assessment <span aria-hidden="true">→</span>
+          </Link>
+        }
+      />
 
       <div className="ir-container">
         <section className="ir-report-header ir-report-header--compact ir-library-header">
@@ -138,13 +147,11 @@ export default function AllReports() {
               <p className="ir-report-subtitle">Access and review your previous interview analyses.</p>
             </div>
           </div>
-          <span className="ir-library-count" aria-live="polite">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="5" y="4" width="14" height="17" rx="2" />
-              <path d="M9 4V3h6v1m-6 6h6m-6 4h6" />
-            </svg>
-            {reportItems.length} saved {reportItems.length === 1 ? 'report' : 'reports'}
-          </span>
+          <div className="ir-library-header__metrics" aria-live="polite">
+            <StatCard value={reportMetrics.saved} label="Saved reports" />
+            <StatCard value={reportMetrics.best} label="Best readiness" />
+            <StatCard value={reportMetrics.average} label="Average score" />
+          </div>
         </section>
 
         {error && (
@@ -209,52 +216,16 @@ export default function AllReports() {
               const reportId = String(report._id || '')
 
               return (
-                <Link
-                  className="ir-report-list-row"
+                <ReportCard
                   key={reportId}
                   to={`/interview-report/report/${reportId}`}
-                  aria-label={`Open interview report ${reportId}`}
-                >
-                  <span className="ir-report-list-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="m8 8-4 4 4 4m8-8 4 4-4 4m-3-11-2 14" />
-                    </svg>
-                  </span>
-                  <span className="ir-report-list-main">
-                    <strong>{report.reportTitle || report.targetRole || report.jobDescription || 'Interview report'}</strong>
-                    <small>
-                      {report.targetRole ? `Target role: ${report.targetRole}` : 'Interview analysis'}
-                      {report.resumeTitle ? ` · Resume: ${report.resumeTitle}` : ''}
-                    </small>
-                  </span>
-                  <span className="ir-report-list-details">
-                    <span>
-                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                        <rect x="3.5" y="5" width="17" height="16" rx="2" />
-                        <path d="M16 3v4M8 3v4M3.5 10h17" />
-                      </svg>
-                      {formatReportDate(report.createdAt)}
-                    </span>
-                    <span>
-                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M9 3 7 21m10-18-2 18M4 8h16M3 16h16" />
-                      </svg>
-                      ID {reportId.slice(-8) || 'unavailable'}
-                    </span>
-                  </span>
-                  <span
-                    className="ir-report-list-score"
-                    role="img"
-                    aria-label={validScore ? `Readiness score ${score} out of 100` : 'Readiness score unavailable'}
-                    style={{ '--report-score': `${validScore ? Math.min(100, Math.max(0, score)) : 0}%` }}
-                  >
-                    <strong>{validScore ? score : '—'}</strong>
-                    <small>Readiness</small>
-                  </span>
-                  <span className="ir-report-list-action">
-                    View report <span aria-hidden="true">→</span>
-                  </span>
-                </Link>
+                  ariaLabel={`Open interview report ${reportId}`}
+                  title={report.reportTitle || report.targetRole || report.jobDescription || 'Interview report'}
+                  role={report.targetRole || 'Interview analysis'}
+                  date={formatReportDate(report.createdAt)}
+                  reportId={reportId.slice(-8) || 'unavailable'}
+                  score={validScore ? score : null}
+                />
               )
             })}
           </div>
